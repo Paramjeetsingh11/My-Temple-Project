@@ -1,0 +1,305 @@
+import React, { useEffect, useState, useCallback, memo } from 'react';
+import {
+  Platform,
+  View,
+  Text,
+  ScrollView,
+  SafeAreaView,
+  FlatList,
+  Pressable,
+  RefreshControl,
+} from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import {
+  Bell,
+  User,
+  MapPin,
+  CalendarDays,
+  HeartHandshake,
+  Hotel,
+  Sun,
+} from 'lucide-react-native';
+import { MotiView } from 'moti';
+import { Image as ExpoImage } from 'expo-image';
+import { COLORS } from '../utils/theme';
+import { TEMPLES, HERO_SLIDES } from '../data/mockData';
+import { LOADER_DELAY_MS } from '../config/demo';
+import HeroCarousel from '../components/HeroCarousel';
+import TempleCard from '../components/TempleCard';
+import TempleCardSkeleton from '../components/TempleCardSkeleton';
+import SectionHeader from '../components/SectionHeader';
+import SearchBar from '../components/SearchBar';
+
+/** Memoized Quick Action button */
+const QuickAction = memo(({ item, index, onPress }) => {
+  const Icon = item.icon;
+  return (
+    <MotiView
+      from={{ opacity: 0, translateY: 20 }}
+      animate={{ opacity: 1, translateY: 0 }}
+      transition={{ delay: 80 + index * 70, type: 'timing', duration: 400 }}
+      className="items-center"
+    >
+      <Pressable
+        onPress={onPress}
+        android_ripple={{ color: 'rgba(0,0,0,0.06)', borderless: true }}
+      >
+        {({ pressed }) => (
+          <MotiView
+            animate={{ scale: pressed ? 0.92 : 1 }}
+            transition={{ type: 'spring', damping: 18, stiffness: 260 }}
+            className="w-16 h-16 bg-white rounded-2xl items-center justify-center mb-2 border border-gray-100"
+            style={
+              Platform.OS === 'web'
+                ? { boxShadow: '0 10px 24px rgba(26,26,26,0.08)' }
+                : { elevation: 4 }
+            }
+          >
+            <Icon size={24} color={item.color} />
+          </MotiView>
+        )}
+      </Pressable>
+      <Text className="text-xs font-bold text-gray-600 text-center">{item.title}</Text>
+    </MotiView>
+  );
+});
+QuickAction.displayName = 'QuickAction';
+
+/** Memoized Nearby Temple row */
+const NearbyRow = memo(({ temple, onPress }) => (
+  <Pressable
+    onPress={onPress}
+    android_ripple={{ color: 'rgba(255,122,0,0.08)' }}
+  >
+    {({ pressed }) => (
+      <MotiView
+        animate={{ scale: pressed ? 0.98 : 1 }}
+        transition={{ type: 'spring', damping: 20, stiffness: 260 }}
+        from={{ opacity: 0, translateX: -16 }}
+        className="flex-row items-center bg-orange-50 rounded-3xl p-3 mb-4 border border-orange-100"
+        style={
+          Platform.OS === 'web'
+            ? { boxShadow: '0 6px 18px rgba(255,122,0,0.07)' }
+            : { elevation: 2 }
+        }
+      >
+        <ExpoImage
+          source={{ uri: temple.image }}
+          className="w-20 h-20 rounded-2xl"
+          contentFit="cover"
+          transition={400}
+          cachePolicy="memory-disk"
+        />
+        <View className="flex-1 ml-4">
+          <Text className="text-base font-bold text-dark" numberOfLines={1}>
+            {temple.name}
+          </Text>
+          <View className="flex-row items-center mt-1">
+            <MapPin size={12} color={COLORS.gray} />
+            <Text className="text-gray-500 text-xs ml-1" numberOfLines={1}>
+              {temple.location}
+            </Text>
+          </View>
+        </View>
+        <View className="items-end">
+          <Text className="text-primary font-bold text-sm">{temple.distance}</Text>
+          <Text className="text-gray-400 text-xs mt-0.5">away</Text>
+        </View>
+      </MotiView>
+    )}
+  </Pressable>
+));
+NearbyRow.displayName = 'NearbyRow';
+
+// ── Main Screen ───────────────────────────────────────────────────────────────
+const HomeScreen = ({ navigation }) => {
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setLoading(false), LOADER_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const quickActions = [
+    { title: 'Book Stay', icon: Hotel,        color: '#F97316' },
+    { title: 'Donation',  icon: HeartHandshake,color: '#C9A227' },
+    { title: 'Aarti',     icon: Sun,           color: '#0F766E' },
+    { title: 'Events',    icon: CalendarDays,  color: '#7C3AED' },
+  ];
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    setTimeout(() => setRefreshing(false), 1200);
+  }, []);
+
+  const renderFeaturedItem = useCallback(
+    ({ item, index }) => (
+      <TempleCard
+        temple={item}
+        horizontal
+        index={index}
+        onPress={() => navigation.navigate('TempleDetail', { temple: item })}
+      />
+    ),
+    [navigation]
+  );
+
+  const keyExtractor = useCallback((item) => item.id, []);
+
+  return (
+    <SafeAreaView className="flex-1 bg-white">
+      <StatusBar style="dark" />
+
+      {/* ── Sticky top header ── */}
+      <View
+        className="px-6 flex-row justify-between items-center py-4 bg-white"
+        style={Platform.OS === 'web' ? { boxShadow: '0 1px 0 rgba(0,0,0,0.04)' } : {}}
+      >
+        <View>
+          <Text className="text-gray-400 text-sm font-semibold">Namaste 🙏</Text>
+          <Text className="text-2xl font-bold text-dark" style={{ letterSpacing: -0.5 }}>
+            Devotee
+          </Text>
+        </View>
+        <View className="flex-row">
+          <Pressable
+            className="bg-gray-100 p-3 rounded-full mr-3"
+            android_ripple={{ color: 'rgba(0,0,0,0.08)', borderless: true }}
+          >
+            <Bell size={22} color={COLORS.dark} />
+          </Pressable>
+          <Pressable
+            className="bg-primary p-3 rounded-full"
+            onPress={() => navigation.navigate('MainTabs', { screen: 'Profile' })}
+            android_ripple={{ color: 'rgba(255,255,255,0.2)', borderless: true }}
+          >
+            <User size={22} color={COLORS.white} />
+          </Pressable>
+        </View>
+      </View>
+
+      {/* ── Scrollable content ── */}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        className="flex-1"
+        decelerationRate="normal"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={COLORS.primary}
+            colors={[COLORS.primary]}
+          />
+        }
+      >
+        {/* Hero */}
+        <HeroCarousel slides={HERO_SLIDES} />
+
+        {/* Search */}
+        <View className="px-6 mt-6">
+          <SearchBar placeholder="Search by temple, city or ritual..." />
+        </View>
+
+        {/* Featured Temples */}
+        <View className="mt-8">
+          <SectionHeader
+            title="Featured Temples"
+            subtitle="Curated sacred destinations for you"
+            onSeeAll={() => navigation.navigate('Explore')}
+            style="px-6"
+          />
+          {loading ? (
+            <FlatList
+              data={[1, 2, 3]}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ paddingLeft: 24, paddingRight: 8 }}
+              keyExtractor={(item) => String(item)}
+              renderItem={() => <TempleCardSkeleton horizontal />}
+              scrollEnabled={false}
+            />
+          ) : (
+            <FlatList
+              data={TEMPLES}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ paddingLeft: 24, paddingRight: 8 }}
+              keyExtractor={keyExtractor}
+              renderItem={renderFeaturedItem}
+              decelerationRate="fast"
+              snapToInterval={288 + 20} // card width + margin
+              snapToAlignment="start"
+              removeClippedSubviews
+            />
+          )}
+        </View>
+
+        {/* Quick Actions */}
+        <View className="mt-10 px-6">
+          <SectionHeader
+            title="Quick Actions"
+            subtitle="Most-used pilgrimage flows"
+          />
+          <View className="flex-row justify-between">
+            {quickActions.map((item, index) => (
+              <QuickAction
+                key={item.title}
+                item={item}
+                index={index}
+                onPress={() => {}}
+              />
+            ))}
+          </View>
+        </View>
+
+        {/* Popular Temples */}
+        <View className="mt-10 px-6">
+          <SectionHeader
+            title="Popular Temples"
+            subtitle="Most visited sacred destinations"
+          />
+          {loading ? (
+            <>
+              <TempleCardSkeleton />
+              <TempleCardSkeleton />
+            </>
+          ) : (
+            TEMPLES.slice(0, 3).map((temple, index) => (
+              <TempleCard
+                key={temple.id}
+                temple={temple}
+                index={index}
+                onPress={() => navigation.navigate('TempleDetail', { temple })}
+              />
+            ))
+          )}
+        </View>
+
+        {/* Nearby Temples */}
+        <View className="mt-6 px-6 pb-12">
+          <SectionHeader
+            title="Nearby Temples"
+            subtitle="Close to your current route"
+          />
+          {loading ? (
+            <>
+              <TempleCardSkeleton compact />
+              <TempleCardSkeleton compact />
+            </>
+          ) : (
+            TEMPLES.slice(3).map((temple) => (
+              <NearbyRow
+                key={temple.id}
+                temple={temple}
+                onPress={() => navigation.navigate('TempleDetail', { temple })}
+              />
+            ))
+          )}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+};
+
+export default HomeScreen;

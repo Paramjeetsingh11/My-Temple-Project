@@ -1,0 +1,154 @@
+
+> mobile@1.0.0 web
+> expo start --web --localhost --port 8082 --clear
+
+Starting project at D:\Tirtha Kshetra Digital Platform\mobile
+Starting Metro Bundler
+warning: Bundler cache is empty, rebuilding (this may take a minute)
+Waiting on http://localhost:8082
+Logs for your project will appear below.
+Web .\index.js ▓▓▓▓▓░░░░░░░░░░░ 33.3% (15/26)
+Web .\index.js ▓▓▓▓▓▓▓▓▓▓▓░░░░░ 69.4% (35/42)
+Web .\index.js ▓▓▓▓▓▓▓▓▓▓▓░░░░░ 73.5% (36/42)
+Web .\index.js ▓▓▓▓▓▓▓▓▓▓▓▓░░░░ 77.6% (203/366)
+Web .\index.js ▓▓▓▓▓▓▓▓▓▓▓▓░░░░ 77.6% (435/544)
+Web .\index.js ▓▓▓▓▓▓▓▓▓▓▓▓░░░░ 77.6% (635/725)
+Web .\index.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web .\index.js ▓▓▓▓▓▓▓▓▓▓▓▓░░░░ 77.6% ( 766/2620)
+Web .\index.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web .\index.js ▓▓▓▓▓▓▓▓▓▓▓▓░░░░ 77.6% (1407/2679)
+Web .\index.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web .\index.js ▓▓▓▓▓▓▓▓▓▓▓▓░░░░ 77.6% (2065/2679)
+Web .\index.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web .\index.js ▓▓▓▓▓▓▓▓▓▓▓▓▓▓░░ 90.0% (2642/2847)
+Web .\index.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web .\index.js ▓▓▓▓▓▓▓▓▓▓▓▓▓▓░░ 90.8% (2768/2906)
+Web .\index.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web .\index.js ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓░ 99.0% (3131/3147)
+Web .\index.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web Bundled 40528ms index.js (3158 modules)
+Web Bundled 23393ms index.js (1 module)
+ LOG  [web] Logs will appear in the browser console
+ LOG  [web] Logs will appear in the browser console
+Web .\index.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web Bundled 250ms index.js (1 module)
+ LOG  [web] Logs will appear in the browser console
+Web .\index.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web Bundled 224ms index.js (1 module)
+ LOG  [web] Logs will appear in the browser console
+Web .\index.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web Bundled 387ms index.js (1 module)
+ LOG  [web] Logs will appear in the browser console
+Web .\index.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web Bundled 362ms index.js (1 module)
+ LOG  [web] Logs will appear in the browser console
+Web .\index.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web Bundled 374ms index.js (1 module)
+ LOG  [web] Logs will appear in the browser console
+Web .\index.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web Bundled 362ms index.js (1 module)
+ LOG  [web] Logs will appear in the browser console
+Web .\index.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web Bundled 327ms index.js (1 module)
+ LOG  [web] Logs will appear in the browser console
+Web .\index.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web Bundled 387ms index.js (1 module)
+ LOG  [web] Logs will appear in the browser console
+Unable to resolve "../screens/StayBookingScreen" from "src\navigation\RootNavigator.js"
+[0m [90m  5 |[39m [36mimport[39m [33mTabNavigator[39m [36mfrom[39m [32m'./TabNavigator'[39m[33m;[39m
+ [90m  6 |[39m [36mimport[39m [33mTempleDetailScreen[39m [36mfrom[39m [32m'../screens/TempleDetailScreen'[39m[33m;[39m
+[31m[1m>[22m[39m[90m  7 |[39m [36mimport[39m [33mStayBookingScreen[39m [36mfrom[39m [32m'../screens/StayBookingScreen'[39m[33m;[39m
+ [90m    |[39m                                [31m[1m^[22m[39m
+ [90m  8 |[39m [36mimport[39m [33mDonationScreen[39m [36mfrom[39m [32m'../screens/DonationScreen'[39m[33m;[39m
+ [90m  9 |[39m
+ [90m 10 |[39m [36mconst[39m [33mStack[39m [33m=[39m createNativeStackNavigator()[33m;[39m[0m
+
+Import stack:
+
+ src\navigation\RootNavigator.js
+ | import "../screens/StayBookingScreen"
+
+ App.js
+ | import "./src/navigation/RootNavigator"
+
+ index.js
+ | import "./App"
+
+ 
+ | import "./index"
+
+Unable to resolve "../screens/DonationScreen" from "src\navigation\RootNavigator.js"
+[0m [90m  6 |[39m [36mimport[39m [33mTempleDetailScreen[39m [36mfrom[39m [32m'../screens/TempleDetailScreen'[39m[33m;[39m
+ [90m  7 |[39m [36mimport[39m [33mStayBookingScreen[39m [36mfrom[39m [32m'../screens/StayBookingScreen'[39m[33m;[39m
+[31m[1m>[22m[39m[90m  8 |[39m [36mimport[39m [33mDonationScreen[39m [36mfrom[39m [32m'../screens/DonationScreen'[39m[33m;[39m
+ [90m    |[39m                             [31m[1m^[22m[39m
+ [90m  9 |[39m
+ [90m 10 |[39m [36mconst[39m [33mStack[39m [33m=[39m createNativeStackNavigator()[33m;[39m
+ [90m 11 |[39m[0m
+
+Import stack:
+
+ src\navigation\RootNavigator.js
+ | import "../screens/DonationScreen"
+
+ App.js
+ | import "./src/navigation/RootNavigator"
+
+ index.js
+ | import "./App"
+
+ 
+ | import "./index"
+
+Unable to resolve "../screens/ProfileScreen" from "src\navigation\TabNavigator.js"
+[0m [90m 4 |[39m [36mimport[39m [33mHomeScreen[39m [36mfrom[39m [32m'../screens/HomeScreen'[39m[33m;[39m
+ [90m 5 |[39m [36mimport[39m [33mExploreScreen[39m [36mfrom[39m [32m'../screens/ExploreScreen'[39m[33m;[39m
+[31m[1m>[22m[39m[90m 6 |[39m [36mimport[39m [33mProfileScreen[39m [36mfrom[39m [32m'../screens/ProfileScreen'[39m[33m;[39m
+ [90m   |[39m                            [31m[1m^[22m[39m
+ [90m 7 |[39m [36mimport[39m { [33mCOLORS[39m } [36mfrom[39m [32m'../utils/theme'[39m[33m;[39m
+ [90m 8 |[39m
+ [90m 9 |[39m [36mconst[39m [33mTab[39m [33m=[39m createBottomTabNavigator()[33m;[39m[0m
+
+Import stack:
+
+ src\navigation\TabNavigator.js
+ | import "../screens/ProfileScreen"
+
+ src\navigation\RootNavigator.js
+ | import "./TabNavigator"
+
+ App.js
+ | import "./src/navigation/RootNavigator"
+
+ index.js
+ | import "./App"
+
+ 
+ | import "./index"
+
+Web Bundled 358ms index.js (1 module)
+ LOG  [web] Logs will appear in the browser console
+Web .\index.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web Bundled 335ms index.js (1 module)
+ LOG  [web] Logs will appear in the browser console
+Web .\index.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web Bundled 181ms index.js (1 module)
+ LOG  [web] Logs will appear in the browser console
+Web .\index.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web Bundled 225ms index.js (1 module)
+ LOG  [web] Logs will appear in the browser console
+Web .\index.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web Bundled 184ms index.js (1 module)
+ LOG  [web] Logs will appear in the browser console
+Web .\index.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web Bundled 184ms index.js (1 module)
+ LOG  [web] Logs will appear in the browser console
+Web .\index.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web Bundled 130ms index.js (1 module)
+ LOG  [web] Logs will appear in the browser console
+Web .\index.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web Bundled 200ms index.js (1 module)
+ LOG  [web] Logs will appear in the browser console
+Web .\index.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web Bundled 223ms index.js (1 module)
+ LOG  [web] Logs will appear in the browser console
