@@ -18,6 +18,7 @@ import {
   HeartHandshake,
   Hotel,
   Sun,
+  Flame,
 } from 'lucide-react-native';
 import { MotiView } from 'moti';
 import { Image as ExpoImage } from 'expo-image';
@@ -195,6 +196,18 @@ const HomeScreen = ({ navigation }) => {
       >
         {/* Hero */}
         <HeroCarousel slides={HERO_SLIDES} />
+
+        {/* Trust Badges */}
+        <View className="px-6 mt-5 flex-row justify-between items-center">
+          <View className="flex-row items-center bg-orange-50 px-2.5 py-1.5 rounded-full border border-orange-100 flex-1 mr-2 justify-center">
+            <Flame size={12} color={COLORS.primary} />
+            <Text className="text-orange-700 text-xs font-bold ml-1.5 text-center">10,000+ devotees served</Text>
+          </View>
+          <View className="flex-row items-center bg-gray-50 px-2.5 py-1.5 rounded-full border border-gray-200 flex-1 ml-2 justify-center">
+            <MapPin size={12} color={COLORS.gray} />
+            <Text className="text-gray-600 text-xs font-bold ml-1.5 text-center">Trusted temples across India</Text>
+          </View>
+        </View>
 
         {/* Search */}
         <View className="px-6 mt-6">

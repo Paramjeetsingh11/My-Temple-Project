@@ -111,7 +111,7 @@ const ProfileScreen = ({ navigation }) => {
               key={item.title}
               from={{ opacity: 0, translateX: -20 }}
               animate={{ opacity: 1, translateX: 0 }}
-              transition={{ delay: 60 * index, type: 'timing', duration: 380 }}
+              transition={{ delay: 40 * index, type: 'timing', duration: 250 }}
             >
               <Pressable
                 android_ripple={{ color: 'rgba(0,0,0,0.05)' }}

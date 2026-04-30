@@ -35,7 +35,7 @@ const ExploreScreen = ({ navigation }) => {
       <MotiView
         from={{ opacity: 0, translateY: 16 }}
         animate={{ opacity: 1, translateY: 0 }}
-        transition={{ delay: index * 60, type: 'timing', duration: 380 }}
+        transition={{ delay: index * 40, type: 'timing', duration: 250 }}
         style={{ flex: 1, paddingHorizontal: isGrid ? 0 : 24 }}
       >
         {loading ? (

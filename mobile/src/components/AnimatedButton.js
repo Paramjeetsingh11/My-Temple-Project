@@ -77,7 +77,7 @@ const AnimatedButton = memo(({
             scale: pressed ? 0.95 : hovered ? 1.018 : 1,
             opacity: disabled ? 0.5 : 1,
           }}
-          transition={{ type: 'spring', damping: 18, stiffness: 240, mass: 0.8 }}
+          transition={{ type: 'spring', damping: 20, stiffness: 240, mass: 0.8 }}
           className={`rounded-2xl overflow-hidden ${style || ''}`}
           style={{ ...shadowStyle, ...webShadow }}
         >

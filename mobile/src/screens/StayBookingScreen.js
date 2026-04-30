@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, SafeAreaView, ScrollView, Pressable, Platform } from 'react-native';
-import { ChevronLeft, Info, ShieldCheck } from 'lucide-react-native';
+import { ChevronLeft, Info, CheckCircle2, Hotel } from 'lucide-react-native';
 import { MotiView } from 'moti';
-import { LinearGradient } from 'expo-linear-gradient';
 import { STAYS } from '../data/mockData';
 import { COLORS } from '../utils/theme';
 import { LOADER_DELAY_MS } from '../config/demo';
@@ -71,21 +70,21 @@ const StayBookingScreen = ({ route, navigation }) => {
           </Text>
         </MotiView>
 
-        {/* Trust badge */}
+        {/* Trust badges */}
         <MotiView
           from={{ opacity: 0, translateY: 12 }}
           animate={{ opacity: 1, translateY: 0 }}
           transition={{ type: 'timing', duration: 380, delay: 80 }}
+          className="flex-row flex-wrap mt-1 mb-5"
         >
-          <LinearGradient
-            colors={['#FFF7ED', '#FFF3E3']}
-            className="flex-row items-center p-4 rounded-2xl mb-6 border border-orange-100"
-          >
-            <ShieldCheck size={20} color={COLORS.primary} />
-            <Text className="text-primary ml-3 font-bold flex-1 text-sm">
-              {temple.certification || 'Temple Trust Certified'} · No platform fee
-            </Text>
-          </LinearGradient>
+          <View className="flex-row items-center bg-orange-50 px-3 py-2 rounded-full border border-orange-100 mr-2 mb-2">
+            <CheckCircle2 size={12} color={COLORS.primary} />
+            <Text className="text-primary ml-1.5 font-bold text-xs">Trusted stay providers</Text>
+          </View>
+          <View className="flex-row items-center bg-blue-50 px-3 py-2 rounded-full border border-blue-100 mb-2">
+            <Hotel size={12} color="#3B82F6" />
+            <Text className="text-blue-700 ml-1.5 font-bold text-xs">Verified Dharma Nivasi stays</Text>
+          </View>
         </MotiView>
 
         {/* Rooms */}

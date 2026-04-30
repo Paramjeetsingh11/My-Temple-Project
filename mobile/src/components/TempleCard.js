@@ -58,12 +58,12 @@ const TempleCard = memo(({ temple, onPress, horizontal = false, compact = false,
           animate={{
             opacity: 1,
             translateY: 0,
-            scale: pressed ? 0.97 : hovered ? 1.015 : 1,
+            scale: pressed ? 0.95 : hovered ? 1.018 : 1,
           }}
           transition={{
             opacity:     { type: 'timing', duration: 480, delay: Math.min(index * 75, 300) },
             translateY:  { type: 'timing', duration: 480, delay: Math.min(index * 75, 300) },
-            scale:       { type: 'spring', damping: 20, stiffness: 260 },
+            scale:       { type: 'spring', damping: 20, stiffness: 240, mass: 0.8 },
           }}
           className={`${horizontal ? 'w-72 mr-5' : 'w-full mb-5'} bg-white rounded-3xl overflow-hidden`}
           style={{

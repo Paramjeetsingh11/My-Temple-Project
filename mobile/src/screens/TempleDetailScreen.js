@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Platform, View, Text, ScrollView, SafeAreaView, Pressable, Dimensions, Animated } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { ChevronLeft, Share2, MapPin, Clock, Calendar, Heart, Navigation, Star } from 'lucide-react-native';
+import { ChevronLeft, Share2, MapPin, Clock, Calendar, Heart, Navigation, Star, CheckCircle2, ShieldCheck } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS } from '../utils/theme';
 import AnimatedButton from '../components/AnimatedButton';
@@ -146,7 +146,20 @@ const TempleDetailScreen = ({ route, navigation }) => {
             >
               {temple.name}
             </Text>
-            <View className="flex-row items-center mt-2">
+
+            {/* Trust Badges */}
+            <View className="flex-row items-center mt-2 flex-wrap">
+              <View className="flex-row items-center bg-white/20 px-2.5 py-1 rounded-full mr-2 mb-2 border border-white/30">
+                <CheckCircle2 size={10} color="#fff" />
+                <Text className="text-white text-[11px] font-bold ml-1.5">Verified temple information</Text>
+              </View>
+              <View className="flex-row items-center bg-white/20 px-2.5 py-1 rounded-full mb-2 border border-white/30">
+                <ShieldCheck size={10} color="#fff" />
+                <Text className="text-white text-[11px] font-bold ml-1.5">Authentic spiritual data</Text>
+              </View>
+            </View>
+
+            <View className="flex-row items-center mt-1">
               <MapPin size={16} color="rgba(255,255,255,0.9)" />
               <Text
                 className="text-white/90 ml-2"

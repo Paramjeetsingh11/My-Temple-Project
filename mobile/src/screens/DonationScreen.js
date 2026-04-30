@@ -24,9 +24,9 @@ import { MotiView } from 'moti';
 import { LinearGradient } from 'expo-linear-gradient';
 
 const TRUST_ITEMS = [
-  { icon: ShieldCheck, title: '100% Secure Payments', subtitle: 'Bank-grade encrypted checkout', color: '#059669' },
-  { icon: BadgeCheck, title: 'Trusted Temple', subtitle: 'Verified official temple trust', color: COLORS.primary },
-  { icon: Users, title: '10,000+ Devotees', subtitle: 'Community-backed platform', color: '#7C3AED' },
+  { icon: ShieldCheck, title: 'Secure payments', subtitle: 'Bank-grade encrypted checkout', color: '#059669' },
+  { icon: BadgeCheck, title: 'Verified temple trust', subtitle: 'Official verified account', color: COLORS.primary },
+  { icon: Users, title: 'Trusted by thousands', subtitle: 'Community-backed platform', color: '#7C3AED' },
 ];
 
 const DonationScreen = ({ route, navigation }) => {
