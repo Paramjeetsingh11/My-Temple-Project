@@ -22,6 +22,7 @@ import { COLORS } from '../utils/theme';
 import AnimatedButton from '../components/AnimatedButton';
 import { MotiView } from 'moti';
 import { LinearGradient } from 'expo-linear-gradient';
+import { donationService } from '../api/services';
 
 const TRUST_ITEMS = [
   { icon: ShieldCheck, title: 'Secure payments', subtitle: 'Bank-grade encrypted checkout', color: '#059669' },
@@ -38,7 +39,20 @@ const DonationScreen = ({ route, navigation }) => {
   const [successOpen, setSuccessOpen] = useState(false);
   const quickAmounts = ['101', '501', '1100', '5100'];
 
-  const handleDonate = useCallback(() => setSuccessOpen(true), []);
+  const [loading, setLoading] = useState(false);
+
+  const handleDonate = useCallback(async () => {
+    try {
+      setLoading(true);
+      await donationService.createDonation(temple.id || 1, parseInt(amount, 10));
+      setSuccessOpen(true);
+    } catch (err) {
+      console.error("Donation failed:", err);
+      // In a real app, show error toast
+    } finally {
+      setLoading(false);
+    }
+  }, [temple.id, amount]);
 
   return (
     <SafeAreaView className="flex-1 bg-white">

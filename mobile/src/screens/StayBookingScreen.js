@@ -7,6 +7,7 @@ import { COLORS } from '../utils/theme';
 import { LOADER_DELAY_MS } from '../config/demo';
 import RoomCard from '../components/RoomCard';
 import RoomCardSkeleton from '../components/RoomCardSkeleton';
+import { bookingService } from '../api/services';
 
 const StayBookingScreen = ({ route, navigation }) => {
   const temple = route.params?.temple || {
@@ -99,16 +100,22 @@ const StayBookingScreen = ({ route, navigation }) => {
               key={room.id}
               room={room}
               index={index}
-              onBook={(selectedRoom) => {
-                navigation.navigate('BookingConfirmation', {
-                  temple,
-                  room: selectedRoom,
-                  bookingDate: new Date().toLocaleDateString('en-IN', {
-                    day: '2-digit',
-                    month: 'short',
-                    year: 'numeric',
-                  }),
-                });
+              onBook={async (selectedRoom) => {
+                try {
+                  const bookingDate = new Date().toISOString().split('T')[0];
+                  await bookingService.createBooking(temple.id || 1, bookingDate);
+                  navigation.navigate('BookingConfirmation', {
+                    temple,
+                    room: selectedRoom,
+                    bookingDate: new Date().toLocaleDateString('en-IN', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                    }),
+                  });
+                } catch (err) {
+                  console.error("Booking failed", err);
+                }
               }}
             />
           ))

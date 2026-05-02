@@ -3,7 +3,8 @@ import { View, Text, SafeAreaView, FlatList, Pressable } from 'react-native';
 import { LayoutGrid, List, SlidersHorizontal } from 'lucide-react-native';
 import { MotiView } from 'moti';
 import { COLORS } from '../utils/theme';
-import { TEMPLES } from '../data/mockData';
+import { templeService, authService } from '../api/services';
+import apiClient from '../api/client';
 import { LOADER_DELAY_MS } from '../config/demo';
 import TempleCard from '../components/TempleCard';
 import TempleCardSkeleton from '../components/TempleCardSkeleton';
@@ -13,13 +14,27 @@ const ExploreScreen = ({ navigation }) => {
   const [isGrid, setIsGrid] = useState(true);
   const [query, setQuery]   = useState('');
   const [loading, setLoading] = useState(true);
+  const [temples, setTemples] = useState([]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setLoading(false), LOADER_DELAY_MS);
-    return () => clearTimeout(timer);
+    async function init() {
+      try {
+        // Auto-login for MVP to get token
+        const authData = await authService.login('user@example.com', 'user123');
+        apiClient.defaults.headers.common['Authorization'] = `Bearer ${authData.token}`;
+        
+        const data = await templeService.getTemples();
+        setTemples(data);
+      } catch (error) {
+        console.error("Failed to fetch temples:", error);
+      } finally {
+        setTimeout(() => setLoading(false), LOADER_DELAY_MS);
+      }
+    }
+    init();
   }, []);
 
-  const filteredTemples = TEMPLES.filter((temple) => {
+  const filteredTemples = temples.filter((temple) => {
     const search = query.trim().toLowerCase();
     if (!search) return true;
     return (
