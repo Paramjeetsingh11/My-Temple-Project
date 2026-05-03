@@ -42,8 +42,8 @@ export default function DonationsPage() {
   };
 
   const filteredDonations = donations.filter(d => 
-    d.user_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    d.temple_name.toLowerCase().includes(searchTerm.toLowerCase())
+    (d.user_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (d.temple_name || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (

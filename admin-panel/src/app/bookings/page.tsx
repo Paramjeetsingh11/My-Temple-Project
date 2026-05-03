@@ -42,8 +42,8 @@ export default function BookingsPage() {
   };
 
   const filteredBookings = bookings.filter(b => 
-    b.user_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    b.temple_name.toLowerCase().includes(searchTerm.toLowerCase())
+    (b.user_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (b.temple_name || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (

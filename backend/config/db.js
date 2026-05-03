@@ -32,11 +32,38 @@ const MOCK_DATA = {
 };
 
 const mockDb = {
-  query: async (sql) => {
+  query: async (sql, params) => {
     const s = sql.toLowerCase();
-    console.log('[MOCK DB] Query:', s.substring(0, 50));
-    
-    // Check for counts first
+    // Simple stateful mock for testing
+    if (s.includes('insert into bookings')) {
+      const newBooking = { id: MOCK_DATA.bookings.length + 1, user_id: params[0], temple_id: params[1], room_id: params[2], date: params[3], status: 'pending' };
+      MOCK_DATA.bookings.push(newBooking);
+      return [{ insertId: newBooking.id }, []];
+    }
+    if (s.includes('insert into donations')) {
+      const newDonation = { id: MOCK_DATA.donations.length + 1, user_id: params[0], temple_id: params[1], amount: params[2], status: 'success' };
+      MOCK_DATA.donations.push(newDonation);
+      return [{ insertId: newDonation.id }, []];
+    }
+    if (s.includes('select * from bookings where room_id = ? and date = ?')) {
+      const existing = MOCK_DATA.bookings.filter(b => b.room_id == params[0] && b.date == params[1]);
+      return [existing, []];
+    }
+    if (s.includes('update users set role = ? where id = ?')) {
+      const user = MOCK_DATA.users.find(u => u.id == params[1]);
+      if (user) user.role = params[0];
+      return [{ affectedRows: 1 }, []];
+    }
+    if (s.includes('update users set name = ?, email = ? where id = ?')) {
+      const user = MOCK_DATA.users.find(u => u.id == params[2]);
+      if (user) {
+        user.name = params[0];
+        user.email = params[1];
+      }
+      return [{ affectedRows: 1 }, []];
+    }
+
+    // Check for counts
     if (s.includes('count')) {
       if (s.includes('temples')) return [[{ count: MOCK_DATA.temples.length }], []];
       if (s.includes('users')) return [[{ count: MOCK_DATA.users.length }], []];
@@ -44,7 +71,7 @@ const mockDb = {
       return [[{ count: 0 }], []];
     }
     if (s.includes('sum(amount)')) {
-      return [[{ total: 1001 }], []];
+      return [[{ total: MOCK_DATA.donations.reduce((sum, d) => sum + d.amount, 0) }], []];
     }
     
     // Table selects
@@ -66,7 +93,7 @@ const getDb = () => {
   const originalQuery = promisePool.query.bind(promisePool);
   
   promisePool.query = async (...args) => {
-    if (isMock) return mockDb.query(args[0]);
+    if (isMock) return mockDb.query(args[0], args[1]);
     try {
       return await originalQuery(...args);
     } catch (e) {
