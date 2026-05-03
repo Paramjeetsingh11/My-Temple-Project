@@ -108,6 +108,24 @@ const ExploreScreen = ({ navigation }) => {
         </Pressable>
       </View>
 
+      {/* Categories */}
+      <View className="mb-5">
+        <FlatList 
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          data={['All', 'Shiva', 'Vishnu', 'Shakti', 'Jyotirlinga']}
+          renderItem={({item}) => (
+            <Pressable 
+              onPress={() => setQuery(item === 'All' ? '' : item)}
+              className={`mr-3 px-6 py-2.5 rounded-full border ${query === item ? 'bg-primary border-primary' : 'bg-white border-gray-200'}`}
+            >
+              <Text className={`font-bold ${query === item ? 'text-white' : 'text-gray-500'}`}>{item}</Text>
+            </Pressable>
+          )}
+          keyExtractor={item => item}
+        />
+      </View>
+
       {/* Count + view toggle */}
       <View className="flex-row justify-between items-center mb-5">
         <View className="flex-row items-center">

@@ -303,13 +303,22 @@ const DonationScreen = ({ route, navigation }) => {
                   className="flex-row"
                 >
                   <View className="flex-1 mr-3">
-                    <AnimatedButton title="Continue" onPress={() => setSuccessOpen(false)} />
+                    <AnimatedButton 
+                      title="Continue" 
+                      onPress={() => {
+                        setSuccessOpen(false);
+                        navigation.navigate('MainTabs', { screen: 'Home' });
+                      }} 
+                    />
                   </View>
                   <View className="flex-1">
                     <AnimatedButton
-                      title="Back to Home"
+                      title="View Hist"
                       variant="outline"
-                      onPress={() => navigation.navigate('MainTabs', { screen: 'Home' })}
+                      onPress={() => {
+                        setSuccessOpen(false);
+                        navigation.navigate('MainTabs', { screen: 'Bookings' }); // Should go to activity/donations if exists
+                      }}
                     />
                   </View>
                 </MotiView>

@@ -1,10 +1,12 @@
-import React from 'react';
-import { View, Text, SafeAreaView, Platform, Pressable, ScrollView } from 'react-native';
-import { Settings, LogOut, ChevronRight, User, BookOpen, Heart, Shield, Award } from 'lucide-react-native';
+import React, { useState } from 'react';
+import { View, Text, SafeAreaView, Platform, Pressable, ScrollView, TextInput, Modal, Alert } from 'react-native';
+import { Settings, LogOut, ChevronRight, User, BookOpen, Heart, Shield, Award, X } from 'lucide-react-native';
 import { COLORS } from '../utils/theme';
 import { MotiView } from 'moti';
 import { LinearGradient } from 'expo-linear-gradient';
 import { DEMO_USER, BOOKINGS } from '../data/mockData';
+import AnimatedButton from '../components/AnimatedButton';
+import apiClient from '../api/client';
 
 const StatBox = ({ label, value }) => (
   <View className="flex-1 items-center">
@@ -16,11 +18,30 @@ const StatBox = ({ label, value }) => (
 const Divider = () => <View className="w-px h-8 bg-white/20" />;
 
 const ProfileScreen = ({ navigation }) => {
+  const [isEditing, setIsEditing] = useState(false);
+  const [user, setUser] = useState({ name: DEMO_USER.name, email: DEMO_USER.email });
+  const [loading, setLoading] = useState(false);
+
+  const handleUpdate = async () => {
+    try {
+      setLoading(true);
+      // Hardcoded ID 4 for our Regular User in this MVP
+      await apiClient.put('/users/4', user);
+      setIsEditing(false);
+      Alert.alert("Success", "Profile updated successfully!");
+    } catch (err) {
+      console.error(err);
+      Alert.alert("Error", "Failed to update profile.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const menuItems = [
-    { icon: <BookOpen size={20} color={COLORS.primary} />, title: 'My Bookings',      count: `${BOOKINGS.length}`,   bg: 'bg-orange-50' },
-    { icon: <Heart    size={20} color="#EF4444"          />, title: 'Donation History', count: '₹4,301',               bg: 'bg-red-50'    },
-    { icon: <User     size={20} color="#3B82F6"          />, title: 'Profile Settings', count: null,                   bg: 'bg-blue-50'   },
-    { icon: <Shield   size={20} color="#059669"          />, title: 'Privacy & Security',count: null,                  bg: 'bg-green-50'  },
+    { icon: <BookOpen size={20} color={COLORS.primary} />, title: 'My Bookings',      count: `${BOOKINGS.length}`,   bg: 'bg-orange-50', onPress: () => navigation.navigate('MainTabs', { screen: 'Bookings' }) },
+    { icon: <Heart    size={20} color="#EF4444"          />, title: 'Donation History', count: '₹4,301',               bg: 'bg-red-50',    onPress: () => {} },
+    { icon: <User     size={20} color="#3B82F6"          />, title: 'Profile Settings', count: null,                   bg: 'bg-blue-50',   onPress: () => setIsEditing(true) },
+    { icon: <Shield   size={20} color="#059669"          />, title: 'Privacy & Security',count: null,                  bg: 'bg-green-50',  onPress: () => {} },
   ];
 
   return (
@@ -38,7 +59,7 @@ const ProfileScreen = ({ navigation }) => {
           </View>
           <Pressable
             className="bg-gray-100 p-3 rounded-full"
-            android_ripple={{ color: 'rgba(0,0,0,0.08)', borderless: true }}
+            onPress={() => setIsEditing(true)}
           >
             <Settings size={22} color={COLORS.dark} />
           </Pressable>
@@ -63,30 +84,16 @@ const ProfileScreen = ({ navigation }) => {
             className="p-8 items-center"
           >
             {/* Avatar */}
-            <MotiView
-              from={{ scale: 0.7, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ type: 'spring', damping: 14, stiffness: 140, delay: 150 }}
+            <View
               className="w-24 h-24 rounded-full items-center justify-center border-4 mb-4"
-              style={{
-                borderColor: 'rgba(255,122,0,0.5)',
-                backgroundColor: COLORS.primary,
-                shadowColor: COLORS.primary,
-                shadowOffset: { width: 0, height: 8 },
-                shadowOpacity: 0.4,
-                shadowRadius: 16,
-                elevation: 8,
-              }}
+              style={{ borderColor: 'rgba(255,122,0,0.5)', backgroundColor: COLORS.primary }}
             >
-              <Text className="text-white text-4xl font-bold">
-                {DEMO_USER.avatar}
-              </Text>
-            </MotiView>
+              <Text className="text-white text-4xl font-bold">{user.name[0]}</Text>
+            </View>
 
-            <Text className="text-white text-2xl font-bold">{DEMO_USER.name}</Text>
-            <Text className="text-gray-400 text-sm mt-0.5">{DEMO_USER.email}</Text>
+            <Text className="text-white text-2xl font-bold">{user.name}</Text>
+            <Text className="text-gray-400 text-sm mt-0.5">{user.email}</Text>
 
-            {/* Gold badge */}
             <View className="flex-row items-center bg-white/10 px-4 py-2 rounded-full mt-4 border border-white/15">
               <Award size={15} color={COLORS.secondary} />
               <Text className="text-white font-bold ml-2 text-sm">{DEMO_USER.tier}</Text>
@@ -107,68 +114,71 @@ const ProfileScreen = ({ navigation }) => {
         {/* Menu items */}
         <View className="mb-8">
           {menuItems.map((item, index) => (
-            <MotiView
-              key={item.title}
-              from={{ opacity: 0, translateX: -20 }}
-              animate={{ opacity: 1, translateX: 0 }}
-              transition={{ delay: 40 * index, type: 'timing', duration: 250 }}
-            >
-              <Pressable
-                android_ripple={{ color: 'rgba(0,0,0,0.05)' }}
-              >
-                {({ pressed }) => (
-                  <MotiView
-                    animate={{ scale: pressed ? 0.98 : 1 }}
-                    transition={{ type: 'spring', damping: 20 }}
-                    className="flex-row justify-between items-center py-4 border-b border-gray-50"
-                  >
-                    <View className="flex-row items-center flex-1">
-                      <View
-                        className={`w-12 h-12 ${item.bg} rounded-2xl items-center justify-center`}
-                      >
-                        {item.icon}
-                      </View>
-                      <Text className="text-base font-bold text-dark ml-4">{item.title}</Text>
+            <Pressable key={item.title} onPress={item.onPress}>
+              <View className="flex-row justify-between items-center py-4 border-b border-gray-50">
+                <View className="flex-row items-center flex-1">
+                  <View className={`w-12 h-12 ${item.bg} rounded-2xl items-center justify-center`}>
+                    {item.icon}
+                  </View>
+                  <Text className="text-base font-bold text-dark ml-4">{item.title}</Text>
+                </View>
+                <View className="flex-row items-center">
+                  {item.count && (
+                    <View className="bg-gray-100 px-3 py-1 rounded-full mr-3">
+                      <Text className="text-dark font-bold text-sm">{item.count}</Text>
                     </View>
-                    <View className="flex-row items-center">
-                      {item.count && (
-                        <View className="bg-gray-100 px-3 py-1 rounded-full mr-3">
-                          <Text className="text-dark font-bold text-sm">{item.count}</Text>
-                        </View>
-                      )}
-                      <ChevronRight size={20} color={COLORS.gray} />
-                    </View>
-                  </MotiView>
-                )}
-              </Pressable>
-            </MotiView>
+                  )}
+                  <ChevronRight size={20} color={COLORS.gray} />
+                </View>
+              </View>
+            </Pressable>
           ))}
         </View>
 
-        {/* Log Out */}
-        <MotiView
-          from={{ opacity: 0, translateY: 12 }}
-          animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 380, delay: 320 }}
-        >
-          <Pressable
-            onPress={() => navigation.replace('Login')}
-            android_ripple={{ color: 'rgba(239,68,68,0.12)' }}
-            className="flex-row items-center justify-center py-5 bg-red-50 rounded-3xl mb-10 border border-red-100"
-          >
-            {({ pressed }) => (
-              <MotiView
-                animate={{ scale: pressed ? 0.96 : 1 }}
-                transition={{ type: 'spring', damping: 18 }}
-                className="flex-row items-center"
-              >
-                <LogOut size={20} color="#EF4444" />
-                <Text className="text-red-500 font-bold text-base ml-3">Log Out</Text>
-              </MotiView>
-            )}
-          </Pressable>
-        </MotiView>
+        <AnimatedButton
+          title="Log Out"
+          variant="outline"
+          onPress={() => navigation.replace('Login')}
+        />
+        <View className="h-10" />
       </ScrollView>
+
+      {/* Edit Modal */}
+      <Modal visible={isEditing} animationType="slide" transparent>
+        <View className="flex-1 bg-black/50 justify-end">
+          <View className="bg-white rounded-t-[40px] p-8">
+            <View className="flex-row justify-between items-center mb-6">
+              <Text className="text-2xl font-bold text-dark">Edit Profile</Text>
+              <Pressable onPress={() => setIsEditing(false)} className="p-2 bg-gray-100 rounded-full">
+                <X size={20} color={COLORS.dark} />
+              </Pressable>
+            </View>
+
+            <View className="space-y-4">
+              <View>
+                <Text className="text-gray-500 font-bold mb-2 ml-1">Full Name</Text>
+                <TextInput 
+                  value={user.name} 
+                  onChangeText={(t) => setUser({...user, name: t})}
+                  className="bg-gray-50 p-4 rounded-2xl border border-gray-100 text-dark font-medium"
+                />
+              </View>
+              <View>
+                <Text className="text-gray-500 font-bold mb-2 ml-1">Email Address</Text>
+                <TextInput 
+                  value={user.email} 
+                  onChangeText={(t) => setUser({...user, email: t})}
+                  className="bg-gray-50 p-4 rounded-2xl border border-gray-100 text-dark font-medium"
+                />
+              </View>
+            </View>
+
+            <View className="mt-8">
+              <AnimatedButton title={loading ? "Saving..." : "Save Changes"} onPress={handleUpdate} />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };

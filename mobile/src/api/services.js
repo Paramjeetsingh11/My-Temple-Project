@@ -13,10 +13,8 @@ export const templeService = {
 };
 
 export const bookingService = {
-  createBooking: async (templeId, date) => {
-    // Since mock token is empty, backend auth middleware might block if we don't pass a valid token.
-    // For MVP, we can assume the user token is injected in client.js if implemented.
-    const response = await apiClient.post('/bookings', { temple_id: templeId, date });
+  createBooking: async (templeId, date, roomId) => {
+    const response = await apiClient.post('/bookings', { temple_id: templeId, date, room_id: roomId });
     return response.data;
   }
 };

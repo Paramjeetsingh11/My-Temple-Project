@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, SafeAreaView, ScrollView, Pressable, Platform } from 'react-native';
+import { View, Text, SafeAreaView, ScrollView, Pressable, Platform, Alert } from 'react-native';
 import { ChevronLeft, Info, CheckCircle2, Hotel } from 'lucide-react-native';
 import { MotiView } from 'moti';
 import { STAYS } from '../data/mockData';
@@ -103,7 +103,9 @@ const StayBookingScreen = ({ route, navigation }) => {
               onBook={async (selectedRoom) => {
                 try {
                   const bookingDate = new Date().toISOString().split('T')[0];
-                  await bookingService.createBooking(temple.id || 1, bookingDate);
+                  // Pass room_id to the service
+                  await bookingService.createBooking(temple.id || 1, bookingDate, selectedRoom.id);
+                  
                   navigation.navigate('BookingConfirmation', {
                     temple,
                     room: selectedRoom,
@@ -114,7 +116,8 @@ const StayBookingScreen = ({ route, navigation }) => {
                     }),
                   });
                 } catch (err) {
-                  console.error("Booking failed", err);
+                  const errorMsg = err.response?.data?.error || "Booking failed. Please try again.";
+                  Alert.alert("Booking Error", errorMsg);
                 }
               }}
             />

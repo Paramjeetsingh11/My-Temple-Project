@@ -8,6 +8,7 @@ const bookingRoutes = require('./routes/bookings');
 const donationRoutes = require('./routes/donations');
 const approvalRoutes = require('./routes/approvals');
 const statsRoutes = require('./routes/stats');
+const userRoutes = require('./routes/users');
 
 const app = express();
 
@@ -20,6 +21,7 @@ app.use('/api/bookings', bookingRoutes);
 app.use('/api/donations', donationRoutes);
 app.use('/api/approvals', approvalRoutes);
 app.use('/api/stats', statsRoutes);
+app.use('/api/users', userRoutes);
 app.get('/api/test', (req, res) => res.send('HELLO WORLD'));
 
 // Error handling middleware

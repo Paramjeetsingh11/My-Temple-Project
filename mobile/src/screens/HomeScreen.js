@@ -8,6 +8,7 @@ import {
   FlatList,
   Pressable,
   RefreshControl,
+  Modal,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -19,6 +20,8 @@ import {
   Hotel,
   Sun,
   Flame,
+  X,
+  Clock,
 } from 'lucide-react-native';
 import { MotiView } from 'moti';
 import { Image as ExpoImage } from 'expo-image';
@@ -30,8 +33,8 @@ import TempleCard from '../components/TempleCard';
 import TempleCardSkeleton from '../components/TempleCardSkeleton';
 import SectionHeader from '../components/SectionHeader';
 import SearchBar from '../components/SearchBar';
+import AnimatedButton from '../components/AnimatedButton';
 
-/** Memoized Quick Action button */
 const QuickAction = memo(({ item, index, onPress }) => {
   const Icon = item.icon;
   return (
@@ -66,7 +69,6 @@ const QuickAction = memo(({ item, index, onPress }) => {
 });
 QuickAction.displayName = 'QuickAction';
 
-/** Memoized Nearby Temple row */
 const NearbyRow = memo(({ temple, onPress }) => (
   <Pressable
     onPress={onPress}
@@ -112,10 +114,10 @@ const NearbyRow = memo(({ temple, onPress }) => (
 ));
 NearbyRow.displayName = 'NearbyRow';
 
-// ── Main Screen ───────────────────────────────────────────────────────────────
 const HomeScreen = ({ navigation }) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => setLoading(false), LOADER_DELAY_MS);
@@ -123,10 +125,16 @@ const HomeScreen = ({ navigation }) => {
   }, []);
 
   const quickActions = [
-    { title: 'Book Stay', icon: Hotel,        color: '#F97316' },
-    { title: 'Donation',  icon: HeartHandshake,color: '#C9A227' },
-    { title: 'Aarti',     icon: Sun,           color: '#0F766E' },
-    { title: 'Events',    icon: CalendarDays,  color: '#7C3AED' },
+    { title: 'Book Stay', icon: Hotel,        color: '#F97316', onPress: () => navigation.navigate('Explore') },
+    { title: 'Donation',  icon: HeartHandshake,color: '#C9A227', onPress: () => navigation.navigate('Explore') },
+    { title: 'Aarti',     icon: Sun,           color: '#0F766E', onPress: () => {} },
+    { title: 'Events',    icon: CalendarDays,  color: '#7C3AED', onPress: () => {} },
+  ];
+
+  const notifications = [
+    { id: 1, title: 'Booking Confirmed', message: 'Your stay at Kedarnath has been confirmed.', time: '2h ago' },
+    { id: 2, title: 'Donation Received', message: 'Thank you for your generous offering to Somnath.', time: '5h ago' },
+    { id: 3, title: 'Upcoming Event', message: 'Mahashivratri celebration starts tomorrow.', time: '1d ago' },
   ];
 
   const onRefresh = useCallback(() => {
@@ -165,10 +173,12 @@ const HomeScreen = ({ navigation }) => {
         </View>
         <View className="flex-row">
           <Pressable
+            onPress={() => setShowNotifications(true)}
             className="bg-gray-100 p-3 rounded-full mr-3"
             android_ripple={{ color: 'rgba(0,0,0,0.08)', borderless: true }}
           >
             <Bell size={22} color={COLORS.dark} />
+            <View className="absolute top-2 right-2 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white" />
           </Pressable>
           <Pressable
             className="bg-primary p-3 rounded-full"
@@ -194,10 +204,8 @@ const HomeScreen = ({ navigation }) => {
           />
         }
       >
-        {/* Hero */}
         <HeroCarousel slides={HERO_SLIDES} />
 
-        {/* Trust Badges */}
         <View className="px-6 mt-5 flex-row justify-between items-center">
           <View className="flex-row items-center bg-orange-50 px-2.5 py-1.5 rounded-full border border-orange-100 flex-1 mr-2 justify-center">
             <Flame size={12} color={COLORS.primary} />
@@ -209,12 +217,10 @@ const HomeScreen = ({ navigation }) => {
           </View>
         </View>
 
-        {/* Search */}
         <View className="px-6 mt-6">
           <SearchBar placeholder="Search by temple, city or ritual..." />
         </View>
 
-        {/* Featured Temples */}
         <View className="mt-8">
           <SectionHeader
             title="Featured Temples"
@@ -241,14 +247,13 @@ const HomeScreen = ({ navigation }) => {
               keyExtractor={keyExtractor}
               renderItem={renderFeaturedItem}
               decelerationRate="fast"
-              snapToInterval={288 + 20} // card width + margin
+              snapToInterval={288 + 20}
               snapToAlignment="start"
               removeClippedSubviews
             />
           )}
         </View>
 
-        {/* Quick Actions */}
         <View className="mt-10 px-6">
           <SectionHeader
             title="Quick Actions"
@@ -260,13 +265,12 @@ const HomeScreen = ({ navigation }) => {
                 key={item.title}
                 item={item}
                 index={index}
-                onPress={() => {}}
+                onPress={item.onPress}
               />
             ))}
           </View>
         </View>
 
-        {/* Popular Temples */}
         <View className="mt-10 px-6">
           <SectionHeader
             title="Popular Temples"
@@ -289,7 +293,6 @@ const HomeScreen = ({ navigation }) => {
           )}
         </View>
 
-        {/* Nearby Temples */}
         <View className="mt-6 px-6 pb-12">
           <SectionHeader
             title="Nearby Temples"
@@ -311,6 +314,37 @@ const HomeScreen = ({ navigation }) => {
           )}
         </View>
       </ScrollView>
+
+      {/* Notification Modal */}
+      <Modal visible={showNotifications} animationType="slide" transparent>
+        <View className="flex-1 bg-black/50 justify-end">
+          <View className="bg-white rounded-t-[40px] p-8 max-h-[70%]">
+            <View className="flex-row justify-between items-center mb-6">
+              <Text className="text-2xl font-bold text-dark">Notifications</Text>
+              <Pressable onPress={() => setShowNotifications(false)} className="p-2 bg-gray-100 rounded-full">
+                <X size={20} color={COLORS.dark} />
+              </Pressable>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {notifications.map((notif) => (
+                <View key={notif.id} className="bg-gray-50 p-5 rounded-3xl mb-4 border border-gray-100">
+                  <View className="flex-row justify-between items-start">
+                    <Text className="text-lg font-bold text-dark">{notif.title}</Text>
+                    <View className="flex-row items-center">
+                      <Clock size={12} color={COLORS.gray} />
+                      <Text className="text-gray-400 text-xs ml-1">{notif.time}</Text>
+                    </View>
+                  </View>
+                  <Text className="text-gray-500 mt-1">{notif.message}</Text>
+                </View>
+              ))}
+              <View className="h-6" />
+              <AnimatedButton title="Mark all as read" onPress={() => setShowNotifications(false)} variant="outline" />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };

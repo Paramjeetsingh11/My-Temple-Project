@@ -71,5 +71,21 @@ export const api = {
     const res = await fetch(`${API_URL}/donations`, { headers: getHeaders() });
     if (!res.ok) throw new Error('Failed to fetch donations');
     return res.json();
+  },
+  
+  getUsers: async () => {
+    const res = await fetch(`${API_URL}/users`, { headers: getHeaders() });
+    if (!res.ok) throw new Error('Failed to fetch users');
+    return res.json();
+  },
+
+  updateUser: async (id, data) => {
+    const res = await fetch(`${API_URL}/users/${id}`, {
+      method: 'PUT',
+      headers: getHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) throw new Error('Failed to update user');
+    return res.json();
   }
 };

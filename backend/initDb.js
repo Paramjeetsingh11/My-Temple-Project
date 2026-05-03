@@ -14,6 +14,7 @@ async function init() {
         name VARCHAR(255) NOT NULL,
         email VARCHAR(255) NOT NULL UNIQUE,
         role ENUM('user', 'admin', 'trustee', 'operator') DEFAULT 'user',
+        status ENUM('active', 'inactive') DEFAULT 'active',
         password VARCHAR(255) NOT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )

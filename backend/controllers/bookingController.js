@@ -34,12 +34,38 @@ exports.getAllBookings = async (req, res, next) => {
 exports.createBooking = async (req, res, next) => {
   try {
     const { temple_id, room_id, date } = req.body;
+    const userId = req.user.id;
+
+    if (!temple_id || !date) {
+      return res.status(400).json({ error: 'Temple ID and Date are required' });
+    }
+
+    // 1. Prevent past date bookings
+    const bookingDate = new Date(date);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (bookingDate < today) {
+      return res.status(400).json({ error: 'Cannot book for a past date' });
+    }
+
+    // 2. Check for conflicts
+    const [existing] = await db.query(
+      'SELECT * FROM bookings WHERE room_id = ? AND date = ? AND status != "cancelled"',
+      [room_id, date]
+    );
+
+    if (existing && existing.length > 0) {
+      return res.status(400).json({ error: 'Room already booked for this date' });
+    }
+
     const [result] = await db.query(
       'INSERT INTO bookings (user_id, temple_id, room_id, date) VALUES (?, ?, ?, ?)',
-      [req.user.id, temple_id, room_id || null, date]
+      [userId, temple_id, room_id, date]
     );
-    res.status(201).json({ id: result.insertId, user_id: req.user.id, temple_id, room_id, date, status: 'pending' });
+
+    res.status(201).json({ id: result.insertId, user_id: userId, temple_id, room_id, date, status: 'pending' });
   } catch (err) {
-    next(err);
+    console.error('Booking Error:', err);
+    res.status(500).json({ error: 'Internal server error', details: err.message });
   }
 };

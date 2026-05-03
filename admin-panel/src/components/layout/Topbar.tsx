@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { Bell, Search, User } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
@@ -41,7 +42,7 @@ export function Topbar() {
           <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full"></span>
         </button>
 
-        <div className="flex items-center space-x-3 pl-4 border-l">
+        <Link href="/profile" className="flex items-center space-x-3 pl-4 border-l cursor-pointer hover:opacity-80 transition-opacity">
           <div className="w-10 h-10 bg-orange-100 rounded-full flex items-center justify-center">
             <User className="w-5 h-5 text-orange-600" />
           </div>
@@ -49,7 +50,7 @@ export function Topbar() {
             <p className="text-sm font-medium">Admin User</p>
             <p className="text-xs text-gray-500 capitalize">{role}</p>
           </div>
-        </div>
+        </Link>
       </div>
     </header>
   );

@@ -5,10 +5,14 @@ import { api } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Search, Download } from 'lucide-react';
 
 export default function DonationsPage() {
   const [donations, setDonations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
     async function loadDonations() {
@@ -24,16 +28,51 @@ export default function DonationsPage() {
     loadDonations();
   }, []);
 
+  const handleExport = () => {
+    const csvContent = "data:text/csv;charset=utf-8," 
+      + ["ID,User,Temple,Amount,Status,Date"].concat(
+        donations.map(d => `${d.id},${d.user_name},${d.temple_name},${d.amount},${d.status},${d.created_at}`)
+      ).join("\n");
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", "donations.csv");
+    document.body.appendChild(link);
+    link.click();
+  };
+
+  const filteredDonations = donations.filter(d => 
+    d.user_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    d.temple_name.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold tracking-tight">Donations</h2>
-        <p className="text-gray-500 mt-1">Track all donations made to temples.</p>
+      <div className="flex justify-between items-center">
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight">Donations</h2>
+          <p className="text-gray-500 mt-1">Track all donations made to temples.</p>
+        </div>
+        <Button onClick={handleExport} variant="outline" className="flex items-center gap-2">
+          <Download className="h-4 w-4" /> Export CSV
+        </Button>
+      </div>
+
+      <div className="flex items-center gap-4 bg-white p-4 rounded-lg border">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <Input 
+            placeholder="Search donations..." 
+            className="pl-9"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </div>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Recent Donations</CardTitle>
+          <CardTitle>Recent Donations ({filteredDonations.length})</CardTitle>
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -50,14 +89,14 @@ export default function DonationsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {donations.length === 0 ? (
+                {filteredDonations.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={5} className="text-center py-6 text-gray-500">
-                      No donations found.
+                      No results found.
                     </TableCell>
                   </TableRow>
                 ) : (
-                  donations.map((donation) => (
+                  filteredDonations.map((donation) => (
                     <TableRow key={donation.id}>
                       <TableCell className="font-medium">{donation.user_name}</TableCell>
                       <TableCell>{donation.temple_name}</TableCell>

@@ -16,10 +16,10 @@ let isMock = false;
 
 const MOCK_DATA = {
   users: [
-    { id: 1, name: 'Super Admin', email: 'admin@example.com', role: 'admin' },
-    { id: 2, name: 'Trustee', email: 'trustee@example.com', role: 'trustee' },
-    { id: 3, name: 'Operator', email: 'operator@example.com', role: 'operator' },
-    { id: 4, name: 'Regular User', email: 'user@example.com', role: 'user' },
+    { id: 1, name: 'Super Admin', email: 'admin@example.com', role: 'admin', status: 'active' },
+    { id: 2, name: 'Trustee', email: 'trustee@example.com', role: 'trustee', status: 'active' },
+    { id: 3, name: 'Operator', email: 'operator@example.com', role: 'operator', status: 'active' },
+    { id: 4, name: 'Regular User', email: 'user@example.com', role: 'user', status: 'active' },
   ],
   temples: [
     { id: 1, name: 'Kedarnath Temple', location: 'Uttarakhand', description: 'Holy Shiva temple.', image: 'https://example.com/k.jpg' },
