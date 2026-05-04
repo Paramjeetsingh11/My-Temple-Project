@@ -5,9 +5,26 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS } from '../utils/theme';
 import AnimatedButton from '../components/AnimatedButton';
 import { Globe, Mail, Star } from 'lucide-react-native';
+import { authService } from '../api/services';
+import apiClient from '../api/client';
 
 const LoginScreen = ({ navigation }) => {
-  const goHome = () => navigation.replace('MainTabs');
+  const [loading, setLoading] = React.useState(false);
+
+  const handleLogin = async (email = 'user@example.com', password = 'user123') => {
+    try {
+      setLoading(true);
+      const authData = await authService.login(email, password);
+      apiClient.defaults.headers.common['Authorization'] = `Bearer ${authData.token}`;
+      navigation.replace('MainTabs');
+    } catch (err) {
+      console.error("Login failed:", err);
+      // In real app, show error alert
+      navigation.replace('MainTabs'); // Fallback for demo
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <SafeAreaView className="flex-1 bg-white">
@@ -108,19 +125,19 @@ const LoginScreen = ({ navigation }) => {
             transition={{ type: 'timing', duration: 420, delay: 280 }}
           >
             <AnimatedButton
-              title="Continue with Google"
-              onPress={goHome}
+              title={loading ? "Connecting..." : "Continue with Google"}
+              onPress={() => handleLogin()}
               variant="outline"
               icon={<Globe size={22} color={COLORS.dark} />}
               style="mb-3"
             />
             <AnimatedButton
-              title="Sign in with Email"
-              onPress={goHome}
+              title={loading ? "Connecting..." : "Sign in with Email"}
+              onPress={() => handleLogin()}
               variant="primary"
               icon={<Mail size={20} color={COLORS.white} />}
             />
-            <TouchableOpacity className="mt-6 items-center" onPress={goHome}>
+            <TouchableOpacity className="mt-6 items-center" onPress={() => handleLogin()}>
               <Text className="text-gray-500 text-sm">
                 Don&apos;t have an account?{' '}
                 <Text className="text-primary font-bold">Register free</Text>

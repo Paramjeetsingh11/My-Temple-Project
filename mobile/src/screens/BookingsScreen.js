@@ -1,19 +1,21 @@
-import React from 'react';
-import { Platform, View, Text, SafeAreaView, ScrollView, Pressable } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Platform, View, Text, SafeAreaView, ScrollView, Pressable, RefreshControl } from 'react-native';
 import { CalendarDays, Heart, Sparkles, ChevronRight, CheckCircle2, Clock } from 'lucide-react-native';
 import { MotiView } from 'moti';
 import { LinearGradient } from 'expo-linear-gradient';
-import { BOOKINGS, DONATIONS } from '../data/mockData';
 import { COLORS } from '../utils/theme';
 import AnimatedButton from '../components/AnimatedButton';
+import { bookingService, donationService } from '../api/services';
 
 const STATUS_STYLE = {
-  Confirmed: { bg: 'bg-green-50', text: 'text-green-700', border: 'border-green-100', Icon: CheckCircle2, iconColor: '#059669' },
+  confirmed: { bg: 'bg-green-50', text: 'text-green-700', border: 'border-green-100', Icon: CheckCircle2, iconColor: '#059669' },
+  pending:   { bg: 'bg-blue-50',  text: 'text-blue-700',  border: 'border-blue-100',  Icon: Clock,         iconColor: '#3B82F6' },
   Booked:    { bg: 'bg-blue-50',  text: 'text-blue-700',  border: 'border-blue-100',  Icon: Clock,         iconColor: '#3B82F6' },
 };
 
 const BookingCard = ({ booking, index }) => {
-  const style = STATUS_STYLE[booking.status] || STATUS_STYLE.Booked;
+  const statusKey = booking.status ? booking.status.toLowerCase() : 'booked';
+  const style = STATUS_STYLE[statusKey] || STATUS_STYLE.Booked;
   const Icon = style.Icon;
 
   return (
@@ -28,8 +30,7 @@ const BookingCard = ({ booking, index }) => {
           : { elevation: 4 }
       }
     >
-      {/* Color accent top bar */}
-      <View style={{ height: 4, backgroundColor: booking.status === 'Confirmed' ? '#059669' : '#3B82F6' }} />
+      <View style={{ height: 4, backgroundColor: statusKey === 'confirmed' ? '#059669' : '#3B82F6' }} />
 
       <View className="p-5">
         <View className="flex-row items-start justify-between mb-3">
@@ -39,22 +40,22 @@ const BookingCard = ({ booking, index }) => {
               numberOfLines={1}
               style={{ letterSpacing: -0.3 }}
             >
-              {booking.templeName}
+              {booking.temple_name || 'Temple Stay'}
             </Text>
-            <Text className="text-gray-400 mt-0.5 text-sm">{booking.roomType}</Text>
+            <Text className="text-gray-400 mt-0.5 text-sm">{booking.room_type || 'Classic Room'}</Text>
           </View>
           <View className={`flex-row items-center px-3 py-1.5 rounded-full border ${style.bg} ${style.border}`}>
             <Icon size={13} color={style.iconColor} />
-            <Text className={`font-bold text-xs ml-1 ${style.text}`}>{booking.status}</Text>
+            <Text className={`font-bold text-xs ml-1 capitalize ${style.text}`}>{booking.status || 'Booked'}</Text>
           </View>
         </View>
 
         <View className="flex-row items-center justify-between pt-3 border-t border-gray-100">
           <View className="flex-row items-center">
             <CalendarDays size={15} color={COLORS.primary} />
-            <Text className="text-gray-500 ml-1.5 text-sm">{booking.date}</Text>
+            <Text className="text-gray-500 ml-1.5 text-sm">{new Date(booking.date).toLocaleDateString()}</Text>
           </View>
-          <Text className="text-primary font-bold text-base">₹{booking.amount}</Text>
+          {booking.price && <Text className="text-primary font-bold text-base">₹{booking.price}</Text>}
         </View>
       </View>
     </MotiView>
@@ -74,10 +75,10 @@ const DonationRow = ({ donation, index }) => (
       </View>
       <View className="ml-3 flex-1">
         <Text className="text-dark font-bold text-sm" numberOfLines={1}>
-          {donation.templeName}
+          {donation.temple_name || 'Sacred Offering'}
         </Text>
         <Text className="text-gray-400 text-xs mt-0.5">
-          {donation.type} · {donation.date}
+          General Donation · {new Date(donation.created_at).toLocaleDateString()}
         </Text>
       </View>
     </View>
@@ -86,13 +87,44 @@ const DonationRow = ({ donation, index }) => (
 );
 
 const BookingsScreen = ({ navigation }) => {
-  const totalDonated = DONATIONS.reduce((sum, d) => sum + d.amount, 0);
+  const [bookings, setBookings] = useState([]);
+  const [donations, setDonations] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadData = async () => {
+    try {
+      const [bData, dData] = await Promise.all([
+        bookingService.getBookings(),
+        donationService.getDonations()
+      ]);
+      setBookings(bData);
+      setDonations(dData);
+    } catch (err) {
+      console.error("Failed to fetch bookings/donations:", err);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    loadData();
+  };
+
+  const totalDonated = donations.reduce((sum, d) => sum + parseFloat(d.amount), 0);
 
   return (
     <SafeAreaView className="flex-1 bg-white">
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 48 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />}
       >
         {/* Header */}
         <MotiView
@@ -128,7 +160,7 @@ const BookingsScreen = ({ navigation }) => {
               <CalendarDays size={16} color="rgba(255,255,255,0.6)" />
               <Text className="text-white/60 ml-1.5 text-xs font-semibold">UPCOMING</Text>
             </View>
-            <Text className="text-white text-3xl font-bold">{BOOKINGS.length}</Text>
+            <Text className="text-white text-3xl font-bold">{bookings.length}</Text>
             <Text className="text-white/50 text-xs mt-0.5">Stay bookings</Text>
           </LinearGradient>
 
@@ -157,14 +189,23 @@ const BookingsScreen = ({ navigation }) => {
             <Text className="text-2xl font-bold text-dark" style={{ letterSpacing: -0.4 }}>
               Upcoming Stays
             </Text>
-            <Pressable className="flex-row items-center">
-              <Text className="text-primary font-bold text-sm">All</Text>
+            <Pressable className="flex-row items-center" onPress={() => navigation.navigate('Explore')}>
+              <Text className="text-primary font-bold text-sm">Explore</Text>
               <ChevronRight size={15} color={COLORS.primary} />
             </Pressable>
           </View>
-          {BOOKINGS.map((booking, index) => (
-            <BookingCard key={booking.id} booking={booking} index={index} />
-          ))}
+          
+          {loading ? (
+             <Text className="text-gray-400 text-center py-10">Loading your journey...</Text>
+          ) : bookings.length === 0 ? (
+             <View className="bg-gray-50 rounded-3xl p-6 items-center border border-gray-100">
+                <Text className="text-gray-400 text-sm">No upcoming stays yet.</Text>
+             </View>
+          ) : (
+            bookings.map((booking, index) => (
+              <BookingCard key={booking.id} booking={booking} index={index} />
+            ))
+          )}
         </View>
 
         {/* Donation History */}
@@ -172,9 +213,17 @@ const BookingsScreen = ({ navigation }) => {
           <Text className="text-2xl font-bold text-dark mb-4" style={{ letterSpacing: -0.4 }}>
             Donation History
           </Text>
-          {DONATIONS.map((donation, index) => (
-            <DonationRow key={donation.id} donation={donation} index={index} />
-          ))}
+          {loading ? (
+             <Text className="text-gray-400 text-center py-4">Loading offerings...</Text>
+          ) : donations.length === 0 ? (
+             <View className="bg-gray-50 rounded-3xl p-6 items-center border border-gray-100">
+                <Text className="text-gray-400 text-sm">No donations yet.</Text>
+             </View>
+          ) : (
+            donations.map((donation, index) => (
+              <DonationRow key={donation.id} donation={donation} index={index} />
+            ))
+          )}
         </View>
 
         {/* CTA */}

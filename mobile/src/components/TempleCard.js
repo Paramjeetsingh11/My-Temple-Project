@@ -5,14 +5,6 @@ import { Image as ExpoImage } from 'expo-image';
 import { Star, MapPin, Users, Flame, Clock3, ChevronRight } from 'lucide-react-native';
 import { COLORS } from '../utils/theme';
 
-/**
- * TempleCard – Step 5 + Step 8 polish
- *  · Spring scale on press (1 → 0.97)
- *  · Hover scale-up (web)
- *  · Fade + slide mount animation (staggered by index)
- *  · Memoized to avoid unnecessary re-renders
- *  · Image lazy-loaded via expo-image blurhash transition
- */
 const TempleCard = memo(({ temple, onPress, horizontal = false, compact = false, index = 0 }) => {
   const [hovered, setHovered] = useState(false);
 
@@ -44,6 +36,8 @@ const TempleCard = memo(({ temple, onPress, horizontal = false, compact = false,
   ];
 
   const badgesToShow = compact ? badgeData.slice(0, 2) : badgeData;
+  const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1544011501-a992d975a239?q=80&w=800&auto=format&fit=crop';
+  const imageUrl = temple.image || FALLBACK_IMAGE;
 
   return (
     <Pressable
@@ -80,7 +74,7 @@ const TempleCard = memo(({ temple, onPress, horizontal = false, compact = false,
           {/* Image */}
           <View className="relative">
             <ExpoImage
-              source={{ uri: temple.image }}
+              source={{ uri: imageUrl }}
               className={`${compact ? 'h-40' : horizontal ? 'h-44' : 'h-56'} w-full`}
               contentFit="cover"
               transition={{ duration: 500, effect: 'cross-dissolve' }}
@@ -88,12 +82,12 @@ const TempleCard = memo(({ temple, onPress, horizontal = false, compact = false,
             />
             {/* Tag */}
             <View className="absolute top-3 left-3 bg-black/45 px-3 py-1 rounded-full">
-              <Text className="text-white text-xs font-bold">{temple.tag}</Text>
+              <Text className="text-white text-xs font-bold">{temple.tag || 'Temple'}</Text>
             </View>
             {/* Rating */}
             <View className="absolute top-3 right-3 bg-white/96 px-2.5 py-1.5 rounded-full flex-row items-center">
               <Star size={13} color={COLORS.secondary} fill={COLORS.secondary} />
-              <Text className="text-xs font-bold ml-1 text-dark">{temple.rating}</Text>
+              <Text className="text-xs font-bold ml-1 text-dark">{temple.rating || '4.8'}</Text>
             </View>
           </View>
 
@@ -136,7 +130,7 @@ const TempleCard = memo(({ temple, onPress, horizontal = false, compact = false,
               <View className="flex-row items-center justify-between mt-2 pt-3 border-t border-gray-100">
                 <View className="flex-row items-center">
                   <Users size={14} color={COLORS.secondary} />
-                  <Text className="text-xs text-gray-500 ml-1">{temple.visitors} visits/yr</Text>
+                  <Text className="text-xs text-gray-500 ml-1">{temple.visitors || '1.2M'} visits/yr</Text>
                 </View>
                 <View className="flex-row items-center">
                   <Text className="text-primary font-bold text-sm">Explore</Text>

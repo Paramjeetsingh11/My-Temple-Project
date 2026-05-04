@@ -18,6 +18,8 @@ export const metadata: Metadata = {
   description: "Admin panel for Tirtha Kshetra Digital Platform",
 };
 
+import { Toaster } from 'react-hot-toast';
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -30,6 +32,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <AppLayout>{children}</AppLayout>
+        <Toaster position="top-right" />
       </body>
     </html>
   );

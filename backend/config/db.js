@@ -16,71 +16,169 @@ let isMock = false;
 
 const MOCK_DATA = {
   users: [
-    { id: 1, name: 'Super Admin', email: 'admin@example.com', role: 'admin', status: 'active' },
-    { id: 2, name: 'Trustee', email: 'trustee@example.com', role: 'trustee', status: 'active' },
-    { id: 3, name: 'Operator', email: 'operator@example.com', role: 'operator', status: 'active' },
-    { id: 4, name: 'Regular User', email: 'user@example.com', role: 'user', status: 'active' },
+    { id: 1, name: 'Super Admin', email: 'admin@example.com', role: 'admin', status: 'active', password: 'admin123' },
+    { id: 2, name: 'Trustee', email: 'trustee@example.com', role: 'trustee', status: 'active', password: 'trustee123' },
+    { id: 3, name: 'Operator', email: 'operator@example.com', role: 'operator', status: 'active', password: 'operator123' },
+    { id: 4, name: 'Regular User', email: 'user@example.com', role: 'user', status: 'active', password: 'user123' },
   ],
   temples: [
-    { id: 1, name: 'Kedarnath Temple', location: 'Uttarakhand', description: 'Holy Shiva temple.', image: 'https://example.com/k.jpg' },
-    { id: 2, name: 'Badrinath Temple', location: 'Uttarakhand', description: 'Vishnu temple.', image: 'https://example.com/b.jpg' },
-    { id: 3, name: 'Somnath Temple', location: 'Gujarat', description: 'Jyotirlinga shrine.', image: 'https://example.com/s.jpg' },
+    { id: 1, name: 'Kedarnath Temple', location: 'Uttarakhand', description: 'Holy Shiva temple.', image: 'https://images.unsplash.com/photo-1590766940554-634a7ed41450?q=80&w=600', created_at: new Date() },
+    { id: 2, name: 'Badrinath Temple', location: 'Uttarakhand', description: 'Vishnu temple.', image: 'https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?q=80&w=600', created_at: new Date() },
+    { id: 3, name: 'Somnath Temple', location: 'Gujarat', description: 'Jyotirlinga shrine.', image: 'https://images.unsplash.com/photo-1564507592333-c60657eaa0af?q=80&w=600', created_at: new Date() },
   ],
-  bookings: [{ id: 1, user_id: 4, temple_id: 1, status: 'confirmed' }],
-  donations: [{ id: 1, user_id: 4, temple_id: 2, amount: 1001.00, status: 'success' }],
-  approvals: [{ id: 1, temple_id: 1, status: 'pending', temple_name: 'Kedarnath' }]
+  bookings: [
+    { id: 1, user_id: 4, temple_id: 1, room_id: 1, date: '2026-05-15', status: 'confirmed', created_at: new Date() }
+  ],
+  donations: [
+    { id: 1, user_id: 4, temple_id: 2, amount: 1001.00, status: 'success', created_at: new Date() }
+  ],
+  approvals: [
+    { id: 1, temple_id: 1, update_type: 'Profile Update', description: 'Updating temple contact info.', status: 'pending', submitted_by: 3, created_at: new Date() }
+  ],
+  notifications: []
 };
 
 const mockDb = {
   query: async (sql, params) => {
-    const s = sql.toLowerCase();
-    // Simple stateful mock for testing
-    if (s.includes('insert into bookings')) {
-      const newBooking = { id: MOCK_DATA.bookings.length + 1, user_id: params[0], temple_id: params[1], room_id: params[2], date: params[3], status: 'pending' };
-      MOCK_DATA.bookings.push(newBooking);
-      return [{ insertId: newBooking.id }, []];
-    }
-    if (s.includes('insert into donations')) {
-      const newDonation = { id: MOCK_DATA.donations.length + 1, user_id: params[0], temple_id: params[1], amount: params[2], status: 'success' };
-      MOCK_DATA.donations.push(newDonation);
-      return [{ insertId: newDonation.id }, []];
-    }
-    if (s.includes('select * from bookings where room_id = ? and date = ?')) {
-      const existing = MOCK_DATA.bookings.filter(b => b.room_id == params[0] && b.date == params[1]);
-      return [existing, []];
-    }
-    if (s.includes('update users set role = ? where id = ?')) {
-      const user = MOCK_DATA.users.find(u => u.id == params[1]);
-      if (user) user.role = params[0];
-      return [{ affectedRows: 1 }, []];
-    }
-    if (s.includes('update users set name = ?, email = ? where id = ?')) {
-      const user = MOCK_DATA.users.find(u => u.id == params[2]);
-      if (user) {
-        user.name = params[0];
-        user.email = params[1];
-      }
-      return [{ affectedRows: 1 }, []];
+    const s = sql.toLowerCase().replace(/\s+/g, ' ');
+    
+    if (s.includes('from users where email = ?')) {
+        const user = MOCK_DATA.users.find(u => u.email === params[0]);
+        return [user ? [user] : [], []];
     }
 
-    // Check for counts
+    if (s.includes('update users set')) {
+        let userId;
+        if (s.includes('name = ?, email = ?, role = ?, status = ?')) {
+            userId = params[4];
+            const user = MOCK_DATA.users.find(u => u.id == userId);
+            if (user) {
+                user.name = params[0];
+                user.email = params[1];
+                user.role = params[2];
+                user.status = params[3];
+            }
+        } else if (s.includes('name = ?, email = ?')) {
+            userId = params[2];
+            const user = MOCK_DATA.users.find(u => u.id == userId);
+            if (user) {
+                user.name = params[0];
+                user.email = params[1];
+            }
+        }
+        return [{ affectedRows: 1 }, []];
+    }
+
+    if (s.includes('insert into temples')) {
+        const newTemple = { 
+            id: MOCK_DATA.temples.length + 1, 
+            name: params[0], 
+            location: params[1], 
+            description: params[2], 
+            image: params[3], 
+            created_by: params[4],
+            created_at: new Date() 
+        };
+        MOCK_DATA.temples.push(newTemple);
+        return [{ insertId: newTemple.id }, []];
+    }
+    if (s.includes('update temples set')) {
+        const id = params[params.length - 1];
+        const temple = MOCK_DATA.temples.find(t => t.id == id);
+        if (temple) {
+            if (s.includes('name = ?, location = ?, description = ?, image = ?')) {
+                temple.name = params[0];
+                temple.location = params[1];
+                temple.description = params[2];
+                temple.image = params[3];
+            } else if (s.includes('image = ?')) {
+                temple.image = params[0];
+            }
+        }
+        return [{ affectedRows: 1 }, []];
+    }
+    if (s.includes('from temples')) {
+        let result = [...MOCK_DATA.temples];
+        if (s.includes('where name like ? or location like ?')) {
+            const q = params[0].replace(/%/g, '').toLowerCase();
+            result = result.filter(t => t.name.toLowerCase().includes(q) || t.location.toLowerCase().includes(q));
+        }
+        return [result, []];
+    }
+
+    if (s.includes('from bookings')) {
+        const result = MOCK_DATA.bookings.map(b => {
+            const temple = MOCK_DATA.temples.find(t => t.id == b.temple_id);
+            const user = MOCK_DATA.users.find(u => u.id == b.user_id);
+            return { ...b, temple_name: temple?.name || 'Unknown', user_name: user?.name || 'Unknown', room_type: 'Classic Room' };
+        });
+        if (s.includes('where b.user_id = ?')) {
+            return [result.filter(b => b.user_id == params[0]), []];
+        }
+        return [result, []];
+    }
+    if (s.includes('insert into bookings')) {
+        const newBooking = { id: MOCK_DATA.bookings.length + 1, user_id: params[0], temple_id: params[1], date: params[2], room_id: params[3], status: params[4], created_at: new Date() };
+        MOCK_DATA.bookings.push(newBooking);
+        return [{ insertId: newBooking.id }, []];
+    }
+
+    if (s.includes('from donations')) {
+        const result = MOCK_DATA.donations.map(d => {
+            const temple = MOCK_DATA.temples.find(t => t.id == d.temple_id);
+            const user = MOCK_DATA.users.find(u => u.id == d.user_id);
+            return { ...d, temple_name: temple?.name || 'Unknown', user_name: user?.name || 'Unknown' };
+        });
+        if (s.includes('where d.user_id = ?')) {
+            return [result.filter(d => d.user_id == params[0]), []];
+        }
+        return [result, []];
+    }
+    if (s.includes('insert into donations')) {
+        const newDonation = { id: MOCK_DATA.donations.length + 1, user_id: params[0], temple_id: params[1], amount: params[2], status: params[3], created_at: new Date() };
+        MOCK_DATA.donations.push(newDonation);
+        return [{ insertId: newDonation.id }, []];
+    }
+
+    if (s.includes('from approvals')) {
+        const result = MOCK_DATA.approvals.map(a => {
+            const temple = MOCK_DATA.temples.find(t => t.id == a.temple_id);
+            const user = MOCK_DATA.users.find(u => u.id == a.submitted_by);
+            return { ...a, temple_name: temple?.name || 'Unknown', submitted_by_name: user?.name || 'Unknown' };
+        });
+        return [result, []];
+    }
+    if (s.includes('update approvals set status = ? where id = ?')) {
+        const app = MOCK_DATA.approvals.find(a => a.id == params[1]);
+        if (app) app.status = params[0];
+        return [{ affectedRows: 1 }, []];
+    }
+
+    if (s.includes('insert into notifications')) {
+        const newNotif = { id: MOCK_DATA.notifications.length + 1, user_id: params[0], message: params[1], type: params[2], is_read: false, created_at: new Date() };
+        MOCK_DATA.notifications.push(newNotif);
+        return [{ insertId: newNotif.id }, []];
+    }
+    if (s.includes('from notifications')) {
+        if (params && params.length > 0) {
+            return [MOCK_DATA.notifications.filter(n => n.user_id == params[0] || n.user_id == null), []];
+        }
+        return [MOCK_DATA.notifications, []];
+    }
+
     if (s.includes('count')) {
-      if (s.includes('temples')) return [[{ count: MOCK_DATA.temples.length }], []];
-      if (s.includes('users')) return [[{ count: MOCK_DATA.users.length }], []];
-      if (s.includes('bookings')) return [[{ count: MOCK_DATA.bookings.length }], []];
-      return [[{ count: 0 }], []];
+        if (s.includes('temples')) return [[{ count: MOCK_DATA.temples.length }], []];
+        if (s.includes('users')) return [[{ count: MOCK_DATA.users.length }], []];
+        if (s.includes('bookings')) return [[{ count: MOCK_DATA.bookings.length }], []];
+        return [[{ count: 0 }], []];
     }
     if (s.includes('sum(amount)')) {
-      return [[{ total: MOCK_DATA.donations.reduce((sum, d) => sum + d.amount, 0) }], []];
+        const total = MOCK_DATA.donations.reduce((sum, d) => sum + parseFloat(d.amount), 0);
+        return [[{ total }], []];
     }
-    
-    // Table selects
+
     if (s.includes('from users')) return [MOCK_DATA.users, []];
-    if (s.includes('from temples')) return [MOCK_DATA.temples, []];
-    if (s.includes('from bookings')) return [MOCK_DATA.bookings, []];
-    if (s.includes('from donations')) return [MOCK_DATA.donations, []];
-    if (s.includes('from approvals')) return [MOCK_DATA.approvals, []];
-    
+
     return [[], []];
   }
 };
@@ -98,9 +196,9 @@ const getDb = () => {
       return await originalQuery(...args);
     } catch (e) {
       if (e.code === 'ER_ACCESS_DENIED_ERROR' || e.code === 'ECONNREFUSED' || e.code === 'ER_BAD_DB_ERROR') {
-        console.error('DB Error, switching to MOCK');
+        console.warn('DB connection failed, using MOCK fallback');
         isMock = true;
-        return mockDb.query(args[0]);
+        return mockDb.query(args[0], args[1]);
       }
       throw e;
     }

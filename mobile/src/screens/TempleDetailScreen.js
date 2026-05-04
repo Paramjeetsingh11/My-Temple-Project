@@ -79,7 +79,7 @@ const TempleDetailScreen = ({ route, navigation }) => {
         {/* ── Hero image ── */}
         <View className="relative">
           <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
-            {(temple.images || [temple.image]).map((image) => (
+            {(temple.images || [temple.image || 'https://images.unsplash.com/photo-1544011501-a992d975a239?q=80&w=2000&auto=format&fit=crop']).map((image) => (
               <ExpoImage
                 key={image}
                 source={{ uri: image }}

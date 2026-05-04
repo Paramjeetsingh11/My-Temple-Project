@@ -28,6 +28,7 @@ import { Image as ExpoImage } from 'expo-image';
 import { COLORS } from '../utils/theme';
 import { TEMPLES, HERO_SLIDES } from '../data/mockData';
 import { LOADER_DELAY_MS } from '../config/demo';
+import { notificationService } from '../api/services';
 import HeroCarousel from '../components/HeroCarousel';
 import TempleCard from '../components/TempleCard';
 import TempleCardSkeleton from '../components/TempleCardSkeleton';
@@ -118,9 +119,20 @@ const HomeScreen = ({ navigation }) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+
+  const loadNotifications = async () => {
+    try {
+      const data = await notificationService.getNotifications();
+      setNotifications(data);
+    } catch (err) {
+      console.error('Failed to load notifications', err);
+    }
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => setLoading(false), LOADER_DELAY_MS);
+    loadNotifications();
     return () => clearTimeout(timer);
   }, []);
 
@@ -131,15 +143,10 @@ const HomeScreen = ({ navigation }) => {
     { title: 'Events',    icon: CalendarDays,  color: '#7C3AED', onPress: () => {} },
   ];
 
-  const notifications = [
-    { id: 1, title: 'Booking Confirmed', message: 'Your stay at Kedarnath has been confirmed.', time: '2h ago' },
-    { id: 2, title: 'Donation Received', message: 'Thank you for your generous offering to Somnath.', time: '5h ago' },
-    { id: 3, title: 'Upcoming Event', message: 'Mahashivratri celebration starts tomorrow.', time: '1d ago' },
-  ];
-
-  const onRefresh = useCallback(() => {
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 1200);
+    await loadNotifications();
+    setRefreshing(false);
   }, []);
 
   const renderFeaturedItem = useCallback(
@@ -327,13 +334,15 @@ const HomeScreen = ({ navigation }) => {
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false}>
-              {notifications.map((notif) => (
-                <View key={notif.id} className="bg-gray-50 p-5 rounded-3xl mb-4 border border-gray-100">
+              {notifications.length === 0 ? (
+                <Text className="text-gray-500 text-center py-10">No notifications yet.</Text>
+              ) : notifications.map((notif) => (
+                <View key={notif.id} className={`p-5 rounded-3xl mb-4 border ${notif.is_read ? 'bg-white border-gray-100' : 'bg-orange-50 border-orange-100'}`}>
                   <View className="flex-row justify-between items-start">
-                    <Text className="text-lg font-bold text-dark">{notif.title}</Text>
+                    <Text className="text-lg font-bold text-dark capitalize">{notif.type || 'Notification'}</Text>
                     <View className="flex-row items-center">
                       <Clock size={12} color={COLORS.gray} />
-                      <Text className="text-gray-400 text-xs ml-1">{notif.time}</Text>
+                      <Text className="text-gray-400 text-xs ml-1">{new Date(notif.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
                     </View>
                   </View>
                   <Text className="text-gray-500 mt-1">{notif.message}</Text>

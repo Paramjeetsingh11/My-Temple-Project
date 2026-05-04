@@ -17,31 +17,26 @@ const ExploreScreen = ({ navigation }) => {
   const [temples, setTemples] = useState([]);
 
   useEffect(() => {
-    async function init() {
+    async function fetchTemples() {
       try {
-        // Auto-login for MVP to get token
-        const authData = await authService.login('user@example.com', 'user123');
-        apiClient.defaults.headers.common['Authorization'] = `Bearer ${authData.token}`;
-        
-        const data = await templeService.getTemples();
+        setLoading(true);
+        const data = await templeService.getTemples(query);
         setTemples(data);
       } catch (error) {
         console.error("Failed to fetch temples:", error);
       } finally {
-        setTimeout(() => setLoading(false), LOADER_DELAY_MS);
+        setTimeout(() => setLoading(false), 300);
       }
     }
-    init();
-  }, []);
 
-  const filteredTemples = temples.filter((temple) => {
-    const search = query.trim().toLowerCase();
-    if (!search) return true;
-    return (
-      temple.name.toLowerCase().includes(search) ||
-      temple.location.toLowerCase().includes(search)
-    );
-  });
+    const timer = setTimeout(() => {
+      fetchTemples();
+    }, 500); // Debounce API calls
+
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  const filteredTemples = temples; // API already filtered it
 
   const keyExtractor = useCallback((item) => item.id, []);
 

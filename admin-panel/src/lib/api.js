@@ -43,6 +43,26 @@ export const api = {
     return res.json();
   },
 
+  createTemple: async (data) => {
+    const res = await fetch(`${API_URL}/temples`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) throw new Error('Failed to create temple');
+    return res.json();
+  },
+
+  updateTemple: async (id, data) => {
+    const res = await fetch(`${API_URL}/temples/${id}`, {
+      method: 'PUT',
+      headers: getHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) throw new Error('Failed to update temple');
+    return res.json();
+  },
+
   approveUpdate: async (id) => {
     const res = await fetch(`${API_URL}/approvals/${id}/approve`, {
       method: 'POST',
@@ -86,6 +106,22 @@ export const api = {
       body: JSON.stringify(data)
     });
     if (!res.ok) throw new Error('Failed to update user');
+    return res.json();
+  },
+
+  uploadTempleMedia: async (id, file) => {
+    const formData = new FormData();
+    formData.append('image', file);
+    
+    const headers = getHeaders();
+    delete headers['Content-Type']; // Let browser set boundary
+
+    const res = await fetch(`${API_URL}/temples/${id}/media`, {
+      method: 'POST',
+      headers,
+      body: formData
+    });
+    if (!res.ok) throw new Error('Failed to upload media');
     return res.json();
   }
 };

@@ -1,4 +1,5 @@
 const { db } = require('../config/db');
+const { createNotification } = require('./notificationController');
 
 exports.getAllApprovals = async (req, res, next) => {
   try {
@@ -31,7 +32,14 @@ exports.createApproval = async (req, res, next) => {
 exports.approve = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const [approval] = await db.query('SELECT submitted_by FROM approvals WHERE id = ?', [id]);
+    
     await db.query('UPDATE approvals SET status = ? WHERE id = ?', ['approved', id]);
+    
+    if (approval.length > 0) {
+        await createNotification(approval[0].submitted_by, `Your update request #${id} has been approved.`, 'approval');
+    }
+
     res.json({ success: true, status: 'approved' });
   } catch (err) {
     next(err);
@@ -41,7 +49,14 @@ exports.approve = async (req, res, next) => {
 exports.reject = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const [approval] = await db.query('SELECT submitted_by FROM approvals WHERE id = ?', [id]);
+
     await db.query('UPDATE approvals SET status = ? WHERE id = ?', ['rejected', id]);
+
+    if (approval.length > 0) {
+        await createNotification(approval[0].submitted_by, `Your update request #${id} has been rejected.`, 'approval');
+    }
+
     res.json({ success: true, status: 'rejected' });
   } catch (err) {
     next(err);

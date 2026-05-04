@@ -7,13 +7,12 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Check, X, Search, Download } from 'lucide-react';
-import { useToast } from '@/components/ui/use-toast';
+import toast from 'react-hot-toast';
 
 export default function ApprovalsPage() {
   const [approvals, setApprovals] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const { toast } = useToast();
 
   const loadApprovals = async () => {
     try {
@@ -21,7 +20,7 @@ export default function ApprovalsPage() {
       const data = await api.getApprovals();
       setApprovals(data);
     } catch (err: any) {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
+      toast.error(err.message || 'Failed to load approvals');
     } finally {
       setLoading(false);
     }
@@ -34,20 +33,20 @@ export default function ApprovalsPage() {
   const handleApprove = async (id: number) => {
     try {
       await api.approveUpdate(id);
-      toast({ title: "Success", description: "Update approved" });
+      toast.success('Update approved');
       loadApprovals();
     } catch (err: any) {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
+      toast.error(err.message || 'Failed to approve');
     }
   };
 
   const handleReject = async (id: number) => {
     try {
       await api.rejectUpdate(id);
-      toast({ title: "Success", description: "Update rejected" });
+      toast.success('Update rejected');
       loadApprovals();
     } catch (err: any) {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
+      toast.error(err.message || 'Failed to reject');
     }
   };
 
