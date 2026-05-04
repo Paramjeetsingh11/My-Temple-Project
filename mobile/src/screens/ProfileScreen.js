@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, SafeAreaView, Platform, Pressable, ScrollView, TextInput, Modal, Alert } from 'react-native';
 import { Settings, LogOut, ChevronRight, User, BookOpen, Heart, Shield, Award, X } from 'lucide-react-native';
 import { COLORS } from '../utils/theme';
 import { MotiView } from 'moti';
 import { LinearGradient } from 'expo-linear-gradient';
-import { DEMO_USER, BOOKINGS } from '../data/mockData';
+import { authService, bookingService, donationService } from '../api/services';
 import AnimatedButton from '../components/AnimatedButton';
 import apiClient from '../api/client';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const StatBox = ({ label, value }) => (
   <View className="flex-1 items-center">
@@ -19,16 +20,45 @@ const Divider = () => <View className="w-px h-8 bg-white/20" />;
 
 const ProfileScreen = ({ navigation }) => {
   const [isEditing, setIsEditing] = useState(false);
-  const [user, setUser] = useState({ name: DEMO_USER.name, email: DEMO_USER.email });
-  const [loading, setLoading] = useState(false);
+  const [user, setUser] = useState(null);
+  const [stats, setStats] = useState({ bookings: 0, donations: '₹0' });
+  const [loading, setLoading] = useState(true);
+
+  const loadProfileData = async () => {
+    try {
+      setLoading(true);
+      const [userData, bookings, donations] = await Promise.all([
+        authService.getMe(),
+        bookingService.getBookings(),
+        donationService.getDonations()
+      ]);
+      setUser(userData);
+      
+    const totalDonated = donations.reduce((sum, d) => sum + parseFloat(d.amount), 0);
+    setStats({
+      bookings: bookings.length,
+      donations: `₹${totalDonated}`,
+      points: Math.floor(totalDonated / 10)
+    });
+  } catch (err) {
+
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadProfileData();
+  }, []);
 
   const handleUpdate = async () => {
     try {
       setLoading(true);
-      // Hardcoded ID 4 for our Regular User in this MVP
-      await apiClient.put('/users/4', user);
+      await apiClient.put(`/users/${user.id}`, { name: user.name, email: user.email });
       setIsEditing(false);
       Alert.alert("Success", "Profile updated successfully!");
+      loadProfileData();
     } catch (err) {
       console.error(err);
       Alert.alert("Error", "Failed to update profile.");
@@ -37,12 +67,22 @@ const ProfileScreen = ({ navigation }) => {
     }
   };
 
+  const handleLogout = async () => {
+    await AsyncStorage.removeItem('token');
+    await AsyncStorage.removeItem('user');
+    apiClient.defaults.headers.common['Authorization'] = '';
+    navigation.replace('Login');
+  };
+
   const menuItems = [
-    { icon: <BookOpen size={20} color={COLORS.primary} />, title: 'My Bookings',      count: `${BOOKINGS.length}`,   bg: 'bg-orange-50', onPress: () => navigation.navigate('MainTabs', { screen: 'Bookings' }) },
-    { icon: <Heart    size={20} color="#EF4444"          />, title: 'Donation History', count: '₹4,301',               bg: 'bg-red-50',    onPress: () => {} },
+    { icon: <BookOpen size={20} color={COLORS.primary} />, title: 'My Bookings',      count: `${stats.bookings}`,   bg: 'bg-orange-50', onPress: () => navigation.navigate('MainTabs', { screen: 'Bookings' }) },
+    { icon: <Heart    size={20} color="#EF4444"          />, title: 'Donation History', count: stats.donations,       bg: 'bg-red-50',    onPress: () => navigation.navigate('MainTabs', { screen: 'Bookings' }) },
     { icon: <User     size={20} color="#3B82F6"          />, title: 'Profile Settings', count: null,                   bg: 'bg-blue-50',   onPress: () => setIsEditing(true) },
-    { icon: <Shield   size={20} color="#059669"          />, title: 'Privacy & Security',count: null,                  bg: 'bg-green-50',  onPress: () => {} },
+    { icon: <Shield   size={20} color="#059669"          />, title: 'Privacy & Security',count: null,                  bg: 'bg-green-50',  onPress: () => Alert.alert("Security", "Your connection is secured with 256-bit encryption.") },
+
   ];
+
+  if (!user) return <SafeAreaView className="flex-1 items-center justify-center bg-white"><Text>Loading profile...</Text></SafeAreaView>;
 
   return (
     <SafeAreaView className="flex-1 bg-white">
@@ -96,18 +136,18 @@ const ProfileScreen = ({ navigation }) => {
 
             <View className="flex-row items-center bg-white/10 px-4 py-2 rounded-full mt-4 border border-white/15">
               <Award size={15} color={COLORS.secondary} />
-              <Text className="text-white font-bold ml-2 text-sm">{DEMO_USER.tier}</Text>
+              <Text className="text-white font-bold ml-2 text-sm">{user.role === 'admin' ? 'Super Admin' : 'Devotee'}</Text>
             </View>
 
             {/* Stats */}
             <View className="flex-row w-full mt-6 pt-6 border-t border-white/10">
-              {DEMO_USER.stats.map((stat, i) => (
-                <React.Fragment key={stat.label}>
-                  <StatBox label={stat.label} value={stat.value} />
-                  {i < DEMO_USER.stats.length - 1 && <Divider />}
-                </React.Fragment>
-              ))}
+              <StatBox label="Bookings" value={stats.bookings} />
+              <Divider />
+              <StatBox label="Donations" value={stats.donations} />
+              <Divider />
+              <StatBox label="Points" value={stats.points || 0} />
             </View>
+
           </LinearGradient>
         </MotiView>
 
@@ -138,7 +178,7 @@ const ProfileScreen = ({ navigation }) => {
         <AnimatedButton
           title="Log Out"
           variant="outline"
-          onPress={() => navigation.replace('Login')}
+          onPress={handleLogout}
         />
         <View className="h-10" />
       </ScrollView>

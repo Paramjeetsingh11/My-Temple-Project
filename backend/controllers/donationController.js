@@ -24,16 +24,29 @@ exports.getAllDonations = async (req, res, next) => {
   }
 };
 
+const Razorpay = require('razorpay');
+
+const razorpay = new Razorpay({
+  key_id: process.env.RAZORPAY_KEY_ID || 'rzp_test_mock',
+  key_secret: process.env.RAZORPAY_KEY_SECRET || 'mock_secret',
+});
+
 exports.createOrder = async (req, res, next) => {
   try {
     const { amount } = req.body;
-    // Mock Razorpay order creation
-    const orderId = `order_mock_${Date.now()}`;
-    res.json({ id: orderId, amount, currency: 'INR' });
+    const options = {
+      amount: amount * 100, // amount in the smallest currency unit
+      currency: 'INR',
+      receipt: `receipt_${Date.now()}`,
+    };
+    const order = await razorpay.orders.create(options);
+    res.json(order);
   } catch (err) {
-    next(err);
+    console.error('Razorpay Error:', err);
+    res.status(500).json({ error: 'Failed to create payment order', details: err.message });
   }
 };
+
 
 exports.createDonation = async (req, res, next) => {
   try {

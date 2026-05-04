@@ -3,13 +3,16 @@ const router = express.Router();
 const templeController = require('../controllers/templeController');
 const authMiddleware = require('../middleware/authMiddleware');
 const roleMiddleware = require('../middleware/roleMiddleware');
+const upload = require('../config/cloudinary');
 
-const { upload } = require('../config/cloudinary');
 
 const { body } = require('express-validator');
 const { validateRequest } = require('../middleware/validateRequest');
 
 router.get('/', templeController.getAllTemples);
+router.get('/:id', templeController.getTempleById);
+router.get('/:id/rooms', templeController.getRoomsByTemple);
+
 router.post('/', 
   authMiddleware, 
   roleMiddleware(['admin', 'trustee']), 

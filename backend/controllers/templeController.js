@@ -19,6 +19,26 @@ exports.getAllTemples = async (req, res, next) => {
   }
 };
 
+exports.getTempleById = async (req, res, next) => {
+  try {
+    const [rows] = await db.query('SELECT * FROM temples WHERE id = ?', [req.params.id]);
+    if (rows.length === 0) return res.status(404).json({ error: 'Temple not found' });
+    res.json(rows[0]);
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.getRoomsByTemple = async (req, res, next) => {
+  try {
+    const [rows] = await db.query('SELECT * FROM rooms WHERE temple_id = ?', [req.params.id]);
+    res.json(rows);
+  } catch (err) {
+    next(err);
+  }
+};
+
+
 exports.createTemple = async (req, res, next) => {
   try {
     const { name, location, description, image } = req.body;

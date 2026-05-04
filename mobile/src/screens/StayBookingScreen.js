@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, SafeAreaView, ScrollView, Pressable, Platform, Alert } from 'react-native';
 import { ChevronLeft, Info, CheckCircle2, Hotel } from 'lucide-react-native';
 import { MotiView } from 'moti';
-import { STAYS } from '../data/mockData';
 import { COLORS } from '../utils/theme';
+
 import { LOADER_DELAY_MS } from '../config/demo';
 import RoomCard from '../components/RoomCard';
 import RoomCardSkeleton from '../components/RoomCardSkeleton';
@@ -16,13 +16,23 @@ const StayBookingScreen = ({ route, navigation }) => {
     certification: 'Temple Trust Certified',
   };
   const [loading, setLoading] = useState(true);
+  const [rooms, setRooms] = useState([]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setLoading(false), LOADER_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, []);
+    loadRooms();
+  }, [temple.id]);
 
-  const filteredStays = STAYS.filter((stay) => stay.templeId === temple.id);
+  const loadRooms = async () => {
+    try {
+      const data = await templeService.getRooms(temple.id);
+      setRooms(data);
+    } catch (err) {
+      console.error('Failed to load rooms', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
 
   return (
     <SafeAreaView className="flex-1 bg-white">
@@ -94,10 +104,11 @@ const StayBookingScreen = ({ route, navigation }) => {
             <RoomCardSkeleton />
             <RoomCardSkeleton />
           </>
-        ) : filteredStays.length > 0 ? (
-          filteredStays.map((room, index) => (
+        ) : rooms.length > 0 ? (
+          rooms.map((room, index) => (
             <RoomCard
               key={room.id}
+
               room={room}
               index={index}
               onBook={async (selectedRoom) => {

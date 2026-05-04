@@ -4,14 +4,31 @@ import { MotiView, MotiText } from 'moti';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS } from '../utils/theme';
 import { StatusBar } from 'expo-status-bar';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import apiClient from '../api/client';
 
 const SplashScreen = ({ navigation }) => {
   useEffect(() => {
+    const checkAuth = async () => {
+      try {
+        const token = await AsyncStorage.getItem('token');
+        if (token) {
+          apiClient.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+          navigation.replace('MainTabs');
+        } else {
+          navigation.replace('Login');
+        }
+      } catch (err) {
+        navigation.replace('Login');
+      }
+    };
+
     const timer = setTimeout(() => {
-      navigation.replace('Login');
+      checkAuth();
     }, 2600);
     return () => clearTimeout(timer);
   }, [navigation]);
+
 
   return (
     <LinearGradient

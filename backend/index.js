@@ -10,11 +10,30 @@ const approvalRoutes = require('./routes/approvals');
 const statsRoutes = require('./routes/stats');
 const userRoutes = require('./routes/users');
 const notificationRoutes = require('./routes/notifications');
+const aartiRoutes = require('./routes/aarti');
+const eventRoutes = require('./routes/events');
+
+
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+const favoriteRoutes = require('./routes/favorites');
 
 const app = express();
 
+
+// Security Hardening
+app.use(helmet());
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 500, // increased for verification
+  message: { error: 'Too many requests, please try again later.' }
+});
+
+app.use('/api/', limiter);
+
 app.use(cors());
 app.use(express.json());
+
 
 app.use('/api/auth', authRoutes);
 app.use('/api/temples', templeRoutes);
@@ -24,7 +43,13 @@ app.use('/api/approvals', approvalRoutes);
 app.use('/api/stats', statsRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/notifications', notificationRoutes);
-app.get('/api/test', (req, res) => res.send('HELLO WORLD'));
+app.use('/api/aarti', aartiRoutes);
+app.use('/api/events', eventRoutes);
+app.use('/api/favorites', favoriteRoutes);
+
+app.get('/', (req, res) => res.send('Tirtha Kshetra API Running'));
+
+
 
 // Error handling middleware
 app.use((err, req, res, next) => {

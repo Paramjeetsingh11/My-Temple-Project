@@ -6,6 +6,7 @@ import TabNavigator from './TabNavigator';
 import TempleDetailScreen from '../screens/TempleDetailScreen';
 import StayBookingScreen from '../screens/StayBookingScreen';
 import DonationScreen from '../screens/DonationScreen';
+import MapScreen from '../screens/MapScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -23,8 +24,10 @@ const RootNavigator = () => {
       <Stack.Screen name="TempleDetail" component={TempleDetailScreen} />
       <Stack.Screen name="StayBooking" component={StayBookingScreen} />
       <Stack.Screen name="Donation" component={DonationScreen} />
+      <Stack.Screen name="Map" component={MapScreen} />
     </Stack.Navigator>
   );
 };
+
 
 export default RootNavigator;

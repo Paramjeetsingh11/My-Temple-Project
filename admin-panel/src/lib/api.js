@@ -1,16 +1,10 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
 
-// Simple state to hold our mock token to mimic auth session in this MVP
-let mockToken = '';
-
-export const setMockToken = (token) => {
-  mockToken = token;
-};
-
 export const getHeaders = () => {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : '';
   return {
     'Content-Type': 'application/json',
-    ...(mockToken ? { 'Authorization': `Bearer ${mockToken}` } : {})
+    ...(token ? { 'Authorization': `Bearer ${token}` } : {})
   };
 };
 
@@ -21,25 +15,27 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password })
     });
-    if (!res.ok) throw new Error('Login failed');
-    return res.json();
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Login failed');
+    return data;
   },
+
   
   getStats: async () => {
     const res = await fetch(`${API_URL}/stats`, { headers: getHeaders() });
-    if (!res.ok) throw new Error('Failed to fetch stats');
+    if (!res.ok) throw new Error(`Failed to fetch stats (Status: ${res.status})`);
     return res.json();
   },
 
   getTemples: async () => {
     const res = await fetch(`${API_URL}/temples`, { headers: getHeaders() });
-    if (!res.ok) throw new Error('Failed to fetch temples');
+    if (!res.ok) throw new Error(`Failed to fetch temples (Status: ${res.status})`);
     return res.json();
   },
 
   getApprovals: async () => {
     const res = await fetch(`${API_URL}/approvals`, { headers: getHeaders() });
-    if (!res.ok) throw new Error('Failed to fetch approvals');
+    if (!res.ok) throw new Error(`Failed to fetch approvals (Status: ${res.status})`);
     return res.json();
   },
 
@@ -49,7 +45,7 @@ export const api = {
       headers: getHeaders(),
       body: JSON.stringify(data)
     });
-    if (!res.ok) throw new Error('Failed to create temple');
+    if (!res.ok) throw new Error(`Failed to create temple (Status: ${res.status})`);
     return res.json();
   },
 
@@ -59,7 +55,7 @@ export const api = {
       headers: getHeaders(),
       body: JSON.stringify(data)
     });
-    if (!res.ok) throw new Error('Failed to update temple');
+    if (!res.ok) throw new Error(`Failed to update temple (Status: ${res.status})`);
     return res.json();
   },
 
@@ -68,7 +64,7 @@ export const api = {
       method: 'POST',
       headers: getHeaders()
     });
-    if (!res.ok) throw new Error('Failed to approve');
+    if (!res.ok) throw new Error(`Failed to approve (Status: ${res.status})`);
     return res.json();
   },
 
@@ -77,25 +73,25 @@ export const api = {
       method: 'POST',
       headers: getHeaders()
     });
-    if (!res.ok) throw new Error('Failed to reject');
+    if (!res.ok) throw new Error(`Failed to reject (Status: ${res.status})`);
     return res.json();
   },
 
   getBookings: async () => {
     const res = await fetch(`${API_URL}/bookings`, { headers: getHeaders() });
-    if (!res.ok) throw new Error('Failed to fetch bookings');
+    if (!res.ok) throw new Error(`Failed to fetch bookings (Status: ${res.status})`);
     return res.json();
   },
 
   getDonations: async () => {
     const res = await fetch(`${API_URL}/donations`, { headers: getHeaders() });
-    if (!res.ok) throw new Error('Failed to fetch donations');
+    if (!res.ok) throw new Error(`Failed to fetch donations (Status: ${res.status})`);
     return res.json();
   },
   
   getUsers: async () => {
     const res = await fetch(`${API_URL}/users`, { headers: getHeaders() });
-    if (!res.ok) throw new Error('Failed to fetch users');
+    if (!res.ok) throw new Error(`Failed to fetch users (Status: ${res.status})`);
     return res.json();
   },
 
@@ -105,23 +101,45 @@ export const api = {
       headers: getHeaders(),
       body: JSON.stringify(data)
     });
-    if (!res.ok) throw new Error('Failed to update user');
+    if (!res.ok) throw new Error(`Failed to update user (Status: ${res.status})`);
+    return res.json();
+  },
+
+  addAarti: async (data) => {
+    const res = await fetch(`${API_URL}/aarti`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) throw new Error(`Failed to add aarti (Status: ${res.status})`);
+    return res.json();
+  },
+
+  addEvent: async (data) => {
+    const res = await fetch(`${API_URL}/events`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) throw new Error(`Failed to add event (Status: ${res.status})`);
     return res.json();
   },
 
   uploadTempleMedia: async (id, file) => {
+
     const formData = new FormData();
     formData.append('image', file);
     
     const headers = getHeaders();
-    delete headers['Content-Type']; // Let browser set boundary
+    delete headers['Content-Type'];
 
     const res = await fetch(`${API_URL}/temples/${id}/media`, {
       method: 'POST',
       headers,
       body: formData
     });
-    if (!res.ok) throw new Error('Failed to upload media');
+    if (!res.ok) throw new Error(`Failed to upload media (Status: ${res.status})`);
     return res.json();
   }
+
 };

@@ -44,29 +44,23 @@ const DonationScreen = ({ route, navigation }) => {
   const handleDonate = useCallback(async () => {
     try {
       setLoading(true);
-      // 1. Create Order
+      // 1. Create Order via Razorpay Backend
       const order = await donationService.createOrder(parseInt(amount, 10));
-      console.log("Order created:", order);
-
-      // 2. Simulate Razorpay Success (in real app, this would be the Razorpay SDK)
-      // Since we are in a mock/test environment as requested:
-      setTimeout(async () => {
-        try {
-          await donationService.createDonation(temple.id || 1, parseInt(amount, 10), order.id);
-          setSuccessOpen(true);
-          setLoading(false);
-        } catch (err) {
-          console.error("Donation capture failed:", err);
-          setLoading(false);
-        }
-      }, 1500);
-
-    } catch (err) {
-      console.error("Donation failed:", err);
+      
+      // 2. Process Donation Capture
+      // In a production app, the Razorpay SDK would be triggered here.
+      // For this MVP, we proceed directly to capture the transaction on our backend.
+      await donationService.createDonation(temple.id || 1, parseInt(amount, 10), order.id);
+      
+      setSuccessOpen(true);
       setLoading(false);
-      // In a real app, show error toast
+    } catch (err) {
+      console.error("Donation process failed:", err);
+      setLoading(false);
+      Alert.alert("Payment Error", "Unable to process donation. Please try again.");
     }
   }, [temple.id, amount]);
+
 
   return (
     <SafeAreaView className="flex-1 bg-white">

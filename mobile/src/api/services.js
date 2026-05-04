@@ -7,10 +7,36 @@ export const templeService = {
     return response.data;
   },
   getTempleDetails: async (id) => {
-    const response = await apiClient.get('/temples');
-    return response.data.find(t => t.id === id);
+    const response = await apiClient.get(`/temples/${id}`);
+    return response.data;
+  },
+  getAarti: async (templeId) => {
+    const response = await apiClient.get(`/aarti/${templeId}`);
+    return response.data;
+  },
+  getEvents: async (templeId) => {
+    const response = await apiClient.get(`/events/${templeId}`);
+    return response.data;
+  },
+  getRooms: async (templeId) => {
+    const response = await apiClient.get(`/temples/${templeId}/rooms`);
+    return response.data;
   }
 };
+
+export const favoriteService = {
+  getFavorites: async () => {
+    const response = await apiClient.get('/favorites');
+    return response.data;
+  },
+  toggleFavorite: async (templeId) => {
+    const response = await apiClient.post('/favorites/toggle', { temple_id: templeId });
+    return response.data;
+  }
+};
+
+
+
 
 export const bookingService = {
   createBooking: async (templeId, date, roomId) => {
@@ -57,5 +83,10 @@ export const authService = {
   login: async (email, password) => {
     const response = await apiClient.post('/auth/login', { email, password });
     return response.data;
+  },
+  getMe: async () => {
+    const response = await apiClient.get('/auth/me');
+    return response.data;
   }
 };
+

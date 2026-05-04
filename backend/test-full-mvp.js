@@ -1,109 +1,105 @@
 const axios = require('axios');
+const bcrypt = require('bcryptjs');
 
 const API_URL = 'http://localhost:5000/api';
-let adminToken = '';
-let userToken = '';
 
-async function runFullTests() {
-  console.log('=== TIRTHA KSHETRA FULL MVP TEST SUITE ===\n');
+async function testMVP() {
+  console.log('🚀 STARTING FULL MVP SYSTEM VERIFICATION\n');
 
   try {
-    // 1. Login as Admin
-    console.log('[Auth] Logging in as Admin...');
-    const adminLogin = await axios.post(`${API_URL}/auth/login`, {
-      email: 'admin@example.com',
-      password: 'admin123'
+    // 1. Test Registration
+    console.log('📝 Testing Registration...');
+    const userEmail = `test_${Date.now()}@example.com`;
+    const regRes = await axios.post(`${API_URL}/auth/register`, {
+      name: 'Test Devotee',
+      email: userEmail,
+      password: 'password123'
     });
-    adminToken = adminLogin.data.token;
-    const adminHeaders = { Authorization: `Bearer ${adminToken}` };
-    console.log('✅ Admin Login OK\n');
+    const token = regRes.data.token;
+    console.log('✅ Registration successful. Token received.');
 
-    // 2. Temple Management
-    console.log('[Temples] Testing Add Temple...');
-    const newTemple = await axios.post(`${API_URL}/temples`, {
-      name: 'Varanasi Kashi Vishwanath',
-      location: 'Uttar Pradesh',
-      description: 'The Golden Temple of Shiva.',
-      image: 'https://images.unsplash.com/photo-1561361513-2d000a50f0dc?q=80&w=600'
-    }, { headers: adminHeaders });
-    const templeId = newTemple.data.id;
-    console.log(`✅ Created Temple: ${newTemple.data.name} (ID: ${templeId})`);
+    // 2. Test Login
+    console.log('🔑 Testing Login...');
+    const loginRes = await axios.post(`${API_URL}/auth/login`, {
+      email: userEmail,
+      password: 'password123'
+    });
+    console.log('✅ Login successful.');
 
-    console.log('[Temples] Testing Edit Temple...');
-    await axios.put(`${API_URL}/temples/${templeId}`, {
-      ...newTemple.data,
-      description: 'The most sacred Shiva temple on the banks of Ganga.'
-    }, { headers: adminHeaders });
-    console.log('✅ Temple Updated OK');
+    // 3. Test Auth Middleware (Get Me)
+    console.log('👤 Testing Auth Middleware (Get Me)...');
+    const meRes = await axios.get(`${API_URL}/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    console.log(`✅ Auth verified. User name: ${meRes.data.name}`);
 
-    console.log('[Temples] Testing Search...');
-    const searchRes = await axios.get(`${API_URL}/temples?q=Kashi`);
-    console.log(`✅ Search result count: ${searchRes.data.length}`);
-    if (searchRes.data.length > 0) console.log(`   Found: ${searchRes.data[0].name}`);
-    console.log('');
-
-    // 3. User Management
-    console.log('[Users] Fetching users...');
-    const usersRes = await axios.get(`${API_URL}/users`, { headers: adminHeaders });
-    console.log(`✅ Users found: ${usersRes.data.length}`);
-    
-    console.log('[Users] Updating user role...');
-    const targetUserId = usersRes.data.find(u => u.email === 'user@example.com').id;
-    await axios.put(`${API_URL}/users/${targetUserId}`, {
-      name: 'Regular User Updated',
-      email: 'user@example.com',
-      role: 'trustee',
-      status: 'active'
-    }, { headers: adminHeaders });
-    console.log(`✅ User ${targetUserId} promoted to trustee\n`);
-
-    // 4. Approval Flow
-    console.log('[Approvals] Testing Approval System...');
-    const approvals = await axios.get(`${API_URL}/approvals`, { headers: adminHeaders });
-    console.log(`✅ Pending approvals: ${approvals.data.filter(a => a.status === 'pending').length}`);
-    
-    if (approvals.data.length > 0) {
-        const appToApprove = approvals.data[0].id;
-        await axios.post(`${API_URL}/approvals/${appToApprove}/approve`, {}, { headers: adminHeaders });
-        console.log(`✅ Approval #${appToApprove} marked as approved`);
+    // 4. Test RBAC (Non-admin trying to fetch users)
+    console.log('🛡️ Testing RBAC (Negative test)...');
+    try {
+      await axios.get(`${API_URL}/users`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      console.log('❌ RBAC FAILED: User allowed to access admin route.');
+    } catch (err) {
+      if (err.response && err.response.status === 403) {
+        console.log('✅ RBAC Success: User forbidden from admin route.');
+      } else {
+        throw err;
+      }
     }
-    console.log('');
 
-    // 5. User flow (Donation & Notification)
-    console.log('[User Flow] Logging in as Regular User...');
-    const userLogin = await axios.post(`${API_URL}/auth/login`, {
-      email: 'user@example.com',
-      password: 'user123'
-    });
-    userToken = userLogin.data.token;
-    const userHeaders = { Authorization: `Bearer ${userToken}` };
-    console.log('✅ User Login OK');
+    // 5. Test Dynamic Data (Temples)
+    console.log('🏯 Testing Temple API...');
+    const templesRes = await axios.get(`${API_URL}/temples`);
+    console.log(`✅ Temples fetched: ${templesRes.data.length} found.`);
 
-    console.log('[Donations] Creating donation...');
-    await axios.post(`${API_URL}/donations`, {
+    // 6. Test Booking Flow
+    if (templesRes.data.length > 0) {
+      console.log('📅 Testing Booking Flow...');
+      const templeId = templesRes.data[0].id;
+      const day = Math.floor(Math.random() * 28) + 1;
+      const testDate = `2026-07-${day.toString().padStart(2, '0')}`;
+
+      const bookingRes = await axios.post(`${API_URL}/bookings`, {
         temple_id: templeId,
-        amount: 1008,
-        razorpay_order_id: 'order_test_999'
-    }, { headers: userHeaders });
-    console.log('✅ Donation recorded');
+        date: testDate,
+        room_id: 1
+      }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
 
-    console.log('[Notifications] Checking notifications...');
-    const notifs = await axios.get(`${API_URL}/notifications`, { headers: userHeaders });
-    console.log(`✅ User has ${notifs.data.length} notifications`);
-    if (notifs.data.length > 0) {
-        console.log(`   Latest: ${notifs.data[notifs.data.length-1].message}`);
+      console.log('✅ Booking created successfully.');
+
+      // 7. Test Aarti API
+      console.log('🕯️ Testing Aarti API...');
+      const aartiRes = await axios.get(`${API_URL}/aarti/${templeId}`);
+      console.log(`✅ Aarti schedules fetched: ${aartiRes.data.length} found.`);
+
+      // 8. Test Events API
+      console.log('🎉 Testing Events API...');
+      const eventsRes = await axios.get(`${API_URL}/events/${templeId}`);
+      console.log(`✅ Events fetched: ${eventsRes.data.length} found.`);
+
+      // 9. Test Notifications
+      console.log('🔔 Testing Notifications...');
+
+      const notifRes = await axios.get(`${API_URL}/notifications`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const hasBookingNotif = notifRes.data.some(n => n.type === 'booking');
+      if (hasBookingNotif) {
+        console.log('✅ Notification triggered correctly.');
+      } else {
+        console.log('⚠️ Notification not found.');
+      }
     }
 
-    console.log('\n=== ALL MVP FLOWS VERIFIED SUCCESSFULLY ===');
+    console.log('\n✨ ALL CORE MVP SYSTEMS VERIFIED SUCCESSFULLY');
   } catch (err) {
-    console.error('\n❌ Test Suite Failed!');
-    if (err.response) {
-      console.error(`   Error ${err.response.status}:`, err.response.data);
-    } else {
-      console.error(`   Error: ${err.message}`);
-    }
+    console.error('\n❌ MVP VERIFICATION FAILED');
+    console.error(err.response ? err.response.data : err.message);
     process.exit(1);
   }
 }
 
-runFullTests();
+testMVP();

@@ -1,20 +1,19 @@
+require('dotenv').config();
 const mysql = require('mysql2/promise');
-async function testDb() {
-  const passwordsToTest = ['', 'root', 'password', '123456'];
-  for (const p of passwordsToTest) {
-    try {
-      console.log(`Testing password '${p}'...`);
-      const connection = await mysql.createConnection({
-        host: 'localhost',
-        user: 'root',
-        password: p
-      });
-      console.log(`SUCCESS with password: '${p}'`);
-      await connection.end();
-      return p;
-    } catch (e) {
-      console.log(`Failed with password: '${p}' - ${e.message}`);
-    }
+
+async function test() {
+  try {
+    const conn = await mysql.createConnection({
+      host: process.env.DB_HOST,
+      user: process.env.DB_USER,
+      password: process.env.DB_PASSWORD
+    });
+    console.log('CONNECTED TO MYSQL');
+    await conn.query('CREATE DATABASE IF NOT EXISTS `' + process.env.DB_NAME + '`');
+    console.log('DATABASE ENSURED');
+    await conn.end();
+  } catch (err) {
+    console.error('CONNECTION FAILED:', err.message);
   }
 }
-testDb();
+test();

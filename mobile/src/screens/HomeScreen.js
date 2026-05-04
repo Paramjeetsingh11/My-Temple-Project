@@ -26,15 +26,17 @@ import {
 import { MotiView } from 'moti';
 import { Image as ExpoImage } from 'expo-image';
 import { COLORS } from '../utils/theme';
-import { TEMPLES, HERO_SLIDES } from '../data/mockData';
 import { LOADER_DELAY_MS } from '../config/demo';
-import { notificationService } from '../api/services';
+import { notificationService, templeService, authService } from '../api/services';
 import HeroCarousel from '../components/HeroCarousel';
+
 import TempleCard from '../components/TempleCard';
 import TempleCardSkeleton from '../components/TempleCardSkeleton';
 import SectionHeader from '../components/SectionHeader';
 import SearchBar from '../components/SearchBar';
 import AnimatedButton from '../components/AnimatedButton';
+
+
 
 const QuickAction = memo(({ item, index, onPress }) => {
   const Icon = item.icon;
@@ -106,7 +108,7 @@ const NearbyRow = memo(({ temple, onPress }) => (
           </View>
         </View>
         <View className="items-end">
-          <Text className="text-primary font-bold text-sm">{temple.distance}</Text>
+          <Text className="text-primary font-bold text-sm">{temple.distance || '5km'}</Text>
           <Text className="text-gray-400 text-xs mt-0.5">away</Text>
         </View>
       </MotiView>
@@ -119,33 +121,62 @@ const HomeScreen = ({ navigation }) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showEvents, setShowEvents] = useState(false);
   const [notifications, setNotifications] = useState([]);
+  const [allEvents, setAllEvents] = useState([]);
+  const [temples, setTemples] = useState([]);
+  const [filteredTemples, setFilteredTemples] = useState([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [user, setUser] = useState(null);
 
-  const loadNotifications = async () => {
+  const loadData = async () => {
     try {
-      const data = await notificationService.getNotifications();
-      setNotifications(data);
+      const [templeData, notifData, userData] = await Promise.all([
+        templeService.getTemples(),
+        notificationService.getNotifications(),
+        authService.getMe()
+      ]);
+      
+      // Dynamic distance simulation (deterministic based on ID for MVP)
+      const dataWithDistance = templeData.map(t => ({
+        ...t,
+        distance: `${(2 + (t.id % 5) * 1.5).toFixed(1)}km`
+      }));
+
+      setTemples(dataWithDistance);
+      setFilteredTemples(dataWithDistance);
+      setNotifications(notifData);
+      setUser(userData);
+      
+      // Fetch events
+      const eventPromises = templeData.slice(0, 3).map(t => templeService.getEvents(t.id));
+      const eventResults = await Promise.all(eventPromises);
+      setAllEvents(eventResults.flat());
     } catch (err) {
-      console.error('Failed to load notifications', err);
+
+
+      console.error('Failed to load home data', err);
+    } finally {
+      setLoading(false);
     }
   };
 
   useEffect(() => {
-    const timer = setTimeout(() => setLoading(false), LOADER_DELAY_MS);
-    loadNotifications();
-    return () => clearTimeout(timer);
+    loadData();
   }, []);
 
   const quickActions = [
     { title: 'Book Stay', icon: Hotel,        color: '#F97316', onPress: () => navigation.navigate('Explore') },
     { title: 'Donation',  icon: HeartHandshake,color: '#C9A227', onPress: () => navigation.navigate('Explore') },
-    { title: 'Aarti',     icon: Sun,           color: '#0F766E', onPress: () => {} },
-    { title: 'Events',    icon: CalendarDays,  color: '#7C3AED', onPress: () => {} },
+    { title: 'Map View',  icon: MapPin,        color: '#0F766E', onPress: () => navigation.navigate('Map') },
+    { title: 'Events',    icon: CalendarDays,  color: '#7C3AED', onPress: () => setShowEvents(true) },
+
+
   ];
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await loadNotifications();
+    await loadData();
     setRefreshing(false);
   }, []);
 
@@ -161,7 +192,23 @@ const HomeScreen = ({ navigation }) => {
     [navigation]
   );
 
+
+
   const keyExtractor = useCallback((item) => item.id, []);
+
+  const handleSearch = (query) => {
+    setSearchQuery(query);
+    if (!query) {
+      setFilteredTemples(temples);
+      return;
+    }
+    const filtered = temples.filter(t => 
+      t.name.toLowerCase().includes(query.toLowerCase()) || 
+      t.location.toLowerCase().includes(query.toLowerCase()) ||
+      t.tag.toLowerCase().includes(query.toLowerCase())
+    );
+    setFilteredTemples(filtered);
+  };
 
   return (
     <SafeAreaView className="flex-1 bg-white">
@@ -175,7 +222,7 @@ const HomeScreen = ({ navigation }) => {
         <View>
           <Text className="text-gray-400 text-sm font-semibold">Namaste 🙏</Text>
           <Text className="text-2xl font-bold text-dark" style={{ letterSpacing: -0.5 }}>
-            Devotee
+            {user?.name || 'Devotee'}
           </Text>
         </View>
         <View className="flex-row">
@@ -211,7 +258,8 @@ const HomeScreen = ({ navigation }) => {
           />
         }
       >
-        <HeroCarousel slides={HERO_SLIDES} />
+        <HeroCarousel slides={temples.slice(0, 5).map(t => ({ id: t.id, image: t.image, title: t.name, location: t.location }))} />
+
 
         <View className="px-6 mt-5 flex-row justify-between items-center">
           <View className="flex-row items-center bg-orange-50 px-2.5 py-1.5 rounded-full border border-orange-100 flex-1 mr-2 justify-center">
@@ -225,8 +273,13 @@ const HomeScreen = ({ navigation }) => {
         </View>
 
         <View className="px-6 mt-6">
-          <SearchBar placeholder="Search by temple, city or ritual..." />
+          <SearchBar 
+            placeholder="Search by temple, city or ritual..." 
+            value={searchQuery}
+            onChangeText={handleSearch}
+          />
         </View>
+
 
         <View className="mt-8">
           <SectionHeader
@@ -247,9 +300,10 @@ const HomeScreen = ({ navigation }) => {
             />
           ) : (
             <FlatList
-              data={TEMPLES}
+              data={filteredTemples}
               horizontal
               showsHorizontalScrollIndicator={false}
+
               contentContainerStyle={{ paddingLeft: 24, paddingRight: 8 }}
               keyExtractor={keyExtractor}
               renderItem={renderFeaturedItem}
@@ -257,6 +311,7 @@ const HomeScreen = ({ navigation }) => {
               snapToInterval={288 + 20}
               snapToAlignment="start"
               removeClippedSubviews
+              ListEmptyComponent={<Text className="text-gray-400 ml-6 py-4">No featured temples found.</Text>}
             />
           )}
         </View>
@@ -289,7 +344,7 @@ const HomeScreen = ({ navigation }) => {
               <TempleCardSkeleton />
             </>
           ) : (
-            TEMPLES.slice(0, 3).map((temple, index) => (
+            filteredTemples.slice(0, 3).map((temple, index) => (
               <TempleCard
                 key={temple.id}
                 temple={temple}
@@ -298,6 +353,7 @@ const HomeScreen = ({ navigation }) => {
               />
             ))
           )}
+          {!loading && filteredTemples.length === 0 && <Text className="text-gray-400 py-4">No popular temples found.</Text>}
         </View>
 
         <View className="mt-6 px-6 pb-12">
@@ -311,7 +367,7 @@ const HomeScreen = ({ navigation }) => {
               <TempleCardSkeleton compact />
             </>
           ) : (
-            TEMPLES.slice(3).map((temple) => (
+            filteredTemples.slice(3).map((temple) => (
               <NearbyRow
                 key={temple.id}
                 temple={temple}
@@ -319,7 +375,9 @@ const HomeScreen = ({ navigation }) => {
               />
             ))
           )}
+          {!loading && filteredTemples.length <= 3 && <Text className="text-gray-400 py-4">No nearby temples found.</Text>}
         </View>
+
       </ScrollView>
 
       {/* Notification Modal */}
@@ -354,7 +412,43 @@ const HomeScreen = ({ navigation }) => {
           </View>
         </View>
       </Modal>
+
+      {/* Events (Spiritual Calendar) Modal */}
+      <Modal visible={showEvents} animationType="slide" transparent>
+        <View className="flex-1 bg-black/50 justify-end">
+          <View className="bg-white rounded-t-[40px] p-8 max-h-[70%]">
+            <View className="flex-row justify-between items-center mb-6">
+              <View>
+                <Text className="text-2xl font-bold text-dark">Spiritual Calendar</Text>
+                <Text className="text-gray-400 text-sm mt-0.5">Upcoming Sacred Events</Text>
+              </View>
+              <Pressable onPress={() => setShowEvents(false)} className="p-2 bg-gray-100 rounded-full">
+                <X size={20} color={COLORS.dark} />
+              </Pressable>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {allEvents.length === 0 ? (
+                <Text className="text-gray-500 text-center py-10">No upcoming events scheduled.</Text>
+              ) : allEvents.map((event, index) => (
+                <View key={index} className="p-5 rounded-3xl mb-4 border border-orange-100 bg-orange-50/30">
+                  <View className="flex-row justify-between items-center mb-2">
+                    <Text className="text-lg font-bold text-dark">{event.name}</Text>
+                    <View className="bg-orange-100 px-3 py-1 rounded-full">
+                        <Text className="text-primary font-bold text-[10px] uppercase">{new Date(event.date).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })}</Text>
+                    </View>
+                  </View>
+                  <Text className="text-gray-500 leading-5">{event.description}</Text>
+                </View>
+              ))}
+              <View className="h-6" />
+              <AnimatedButton title="Explore More Temples" onPress={() => { setShowEvents(false); navigation.navigate('Explore'); }} variant="primary" />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
+
   );
 };
 

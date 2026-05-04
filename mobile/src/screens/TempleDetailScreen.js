@@ -1,11 +1,12 @@
-import React, { useRef, useState } from 'react';
-import { Platform, View, Text, ScrollView, SafeAreaView, Pressable, Dimensions, Animated } from 'react-native';
+import React, { useRef, useState, useEffect } from 'react';
+import { Platform, View, Text, ScrollView, SafeAreaView, Pressable, Dimensions, Animated, ActivityIndicator, Share, Linking } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { ChevronLeft, Share2, MapPin, Clock, Calendar, Heart, Navigation, Star, CheckCircle2, ShieldCheck } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS } from '../utils/theme';
 import AnimatedButton from '../components/AnimatedButton';
 import { MotiView } from 'moti';
+import { templeService, favoriteService } from '../api/services';
 
 const HEADER_SCROLL_THRESHOLD = 280;
 
@@ -15,6 +16,56 @@ const TempleDetailScreen = ({ route, navigation }) => {
   const scrollY = useRef(new Animated.Value(0)).current;
   const [headerTitle, setHeaderTitle] = useState(false);
   const [liked, setLiked] = useState(false);
+  const [aartiList, setAartiList] = useState([]);
+  const [eventList, setEventList] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const [aartis, events, favorites] = await Promise.all([
+          templeService.getAarti(temple.id),
+          templeService.getEvents(temple.id),
+          favoriteService.getFavorites()
+        ]);
+        setAartiList(aartis);
+        setEventList(events);
+        setLiked(favorites.some(f => f.temple_id === temple.id));
+      } catch (err) {
+        console.error('Failed to fetch temple detail data', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, [temple.id]);
+
+  const handleToggleFavorite = async () => {
+    try {
+      const res = await favoriteService.toggleFavorite(temple.id);
+      setLiked(res.status === 'added');
+    } catch (err) {
+      console.error('Failed to toggle favorite', err);
+    }
+  };
+
+  const handleShare = async () => {
+    try {
+      await Share.share({
+        message: `Experience the divine grace of ${temple.name} in ${temple.location}. Download Tirtha Kshetra App now!`,
+        url: 'https://tirthakshetra.example.com',
+        title: temple.name
+      });
+    } catch (err) {
+      console.error('Share error', err);
+    }
+  };
+
+  const handleGetDirections = () => {
+    const url = `https://www.google.com/maps/dir/?api=1&destination=${temple.latitude || ''},${temple.longitude || ''}&destination_place_id=${temple.name},${temple.location}`;
+    Linking.openURL(url);
+  };
+
 
   const handleScroll = Animated.event(
     [{ nativeEvent: { contentOffset: { y: scrollY } } }],
@@ -26,6 +77,7 @@ const TempleDetailScreen = ({ route, navigation }) => {
       },
     }
   );
+
 
   // CTA elevation increases on scroll
   const ctaShadowOpacity = scrollY.interpolate({
@@ -113,11 +165,11 @@ const TempleDetailScreen = ({ route, navigation }) => {
                 <ChevronLeft size={24} color={COLORS.dark} />
               </Pressable>
               <View className="flex-row">
-                <Pressable className="bg-white/90 p-3 rounded-full mr-3">
+                <Pressable onPress={handleShare} className="bg-white/90 p-3 rounded-full mr-3">
                   <Share2 size={22} color={COLORS.dark} />
                 </Pressable>
                 <Pressable
-                  onPress={() => setLiked((v) => !v)}
+                  onPress={handleToggleFavorite}
                   className="bg-white/90 p-3 rounded-full"
                 >
                   <Heart
@@ -127,6 +179,7 @@ const TempleDetailScreen = ({ route, navigation }) => {
                   />
                 </Pressable>
               </View>
+
             </View>
           </SafeAreaView>
 
@@ -206,7 +259,7 @@ const TempleDetailScreen = ({ route, navigation }) => {
                 <Calendar size={20} color={COLORS.secondary} />
                 <View className="ml-3">
                   <Text className="text-xs text-gray-400 font-semibold uppercase tracking-wider">Next Aarti</Text>
-                  <Text className="text-sm font-bold text-dark mt-0.5">{temple.aarti.split(', ')[0]}</Text>
+                  <Text className="text-sm font-bold text-dark mt-0.5">{aartiList[0]?.name || 'Fetching...'}</Text>
                 </View>
               </View>
             </View>
@@ -229,18 +282,33 @@ const TempleDetailScreen = ({ route, navigation }) => {
               className="bg-orange-50 p-5 rounded-3xl border border-orange-100"
               style={Platform.OS === 'web' ? { boxShadow: '0 14px 35px rgba(255,122,0,0.10)' } : { elevation: 2 }}
             >
-              {temple.aarti.split(', ').map((aarti, index) => (
-                <View key={index} className={`flex-row justify-between items-center ${index < temple.aarti.split(', ').length - 1 ? 'mb-4 pb-4 border-b border-orange-100' : ''}`}>
+              {loading ? <ActivityIndicator color={COLORS.primary} /> : aartiList.map((aarti, index) => (
+                <View key={index} className={`flex-row justify-between items-center ${index < aartiList.length - 1 ? 'mb-4 pb-4 border-b border-orange-100' : ''}`}>
                   <View className="flex-row items-center">
                     <View className="w-2 h-2 rounded-full bg-primary mr-3" />
                     <Text className="text-base text-dark font-semibold">
-                      {index === 0 ? 'Morning' : index === 1 ? 'Afternoon' : 'Evening'} Aarti
+                      {aarti.name}
                     </Text>
                   </View>
-                  <Text className="text-base text-primary font-bold">{aarti}</Text>
+                  <Text className="text-base text-primary font-bold">{aarti.time}</Text>
                 </View>
               ))}
             </View>
+
+            <Divider />
+
+            {/* Upcoming Events */}
+            <Text className="text-2xl font-bold text-dark mb-4" style={{ letterSpacing: -0.4 }}>
+              Upcoming Events
+            </Text>
+            {loading ? <ActivityIndicator color={COLORS.primary} /> : eventList.map((event, index) => (
+              <View key={index} className="bg-gray-50 p-5 rounded-3xl mb-4 border border-gray-100">
+                <Text className="text-lg font-bold text-dark">{event.name}</Text>
+                <Text className="text-primary font-bold text-xs mt-1">{new Date(event.date).toLocaleDateString()}</Text>
+                <Text className="text-gray-500 mt-2 leading-5">{event.description}</Text>
+              </View>
+            ))}
+
           </MotiView>
         </View>
       </Animated.ScrollView>
@@ -276,8 +344,9 @@ const TempleDetailScreen = ({ route, navigation }) => {
           title="Get Directions"
           variant="dark"
           icon={<Navigation size={20} color={COLORS.white} />}
-          onPress={() => {}}
+          onPress={handleGetDirections}
         />
+
       </Animated.View>
     </View>
   );

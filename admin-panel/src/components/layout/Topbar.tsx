@@ -1,17 +1,25 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Bell, Search, User } from 'lucide-react';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useRouter } from 'next/navigation';
+import { Bell, Search, User, LogOut } from 'lucide-react';
 
 export function Topbar() {
-  const [role, setRole] = useState('admin');
+  const [user, setUser] = useState<any>(null);
+  const router = useRouter();
 
-  // We could sync this role with context and call api.login() mock
-  const handleRoleChange = (value: string) => {
-    setRole(value);
-    // In a real app we would update context and re-fetch data based on role here
+  useEffect(() => {
+    const storedUser = localStorage.getItem('user');
+    if (storedUser) {
+      setUser(JSON.parse(storedUser));
+    }
+  }, []);
+
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    router.push('/login');
   };
 
   return (
@@ -26,32 +34,32 @@ export function Topbar() {
       </div>
 
       <div className="flex items-center space-x-6">
-        <Select value={role} onValueChange={handleRoleChange}>
-          <SelectTrigger className="w-[140px]">
-            <SelectValue placeholder="Role" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="admin">Super Admin</SelectItem>
-            <SelectItem value="trustee">Trustee Admin</SelectItem>
-            <SelectItem value="operator">Operator</SelectItem>
-          </SelectContent>
-        </Select>
-
         <button className="relative p-2 rounded-full hover:bg-gray-100 transition-colors">
           <Bell className="w-5 h-5 text-gray-600" />
           <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full"></span>
         </button>
 
-        <Link href="/profile" className="flex items-center space-x-3 pl-4 border-l cursor-pointer hover:opacity-80 transition-opacity">
-          <div className="w-10 h-10 bg-orange-100 rounded-full flex items-center justify-center">
-            <User className="w-5 h-5 text-orange-600" />
-          </div>
-          <div className="hidden sm:block">
-            <p className="text-sm font-medium">Admin User</p>
-            <p className="text-xs text-gray-500 capitalize">{role}</p>
-          </div>
-        </Link>
+        <div className="flex items-center space-x-3 pl-4 border-l">
+          <Link href="/profile" className="flex items-center space-x-3 cursor-pointer hover:opacity-80 transition-opacity">
+            <div className="w-10 h-10 bg-orange-100 rounded-full flex items-center justify-center">
+              <User className="w-5 h-5 text-orange-600" />
+            </div>
+            <div className="hidden sm:block">
+              <p className="text-sm font-medium">{user?.name || 'Guest'}</p>
+              <p className="text-xs text-gray-500 capitalize">{user?.role || 'Guest'}</p>
+            </div>
+          </Link>
+
+          <button 
+            onClick={handleLogout}
+            className="p-2 ml-2 text-gray-400 hover:text-red-600 transition-colors"
+            title="Log out"
+          >
+            <LogOut className="w-5 h-5" />
+          </button>
+        </div>
       </div>
     </header>
   );
 }
+
