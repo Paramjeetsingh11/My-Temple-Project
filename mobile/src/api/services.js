@@ -80,8 +80,28 @@ export const notificationService = {
 };
 
 export const authService = {
+  register: async (name, email, password) => {
+    const response = await apiClient.post('/auth/register', { name, email, password });
+    return response.data;
+  },
+  verifyRegisterOtp: async (email, otp) => {
+    const response = await apiClient.post('/auth/verify-register-otp', { email, otp });
+    return response.data;
+  },
+  resendOtp: async (email) => {
+    const response = await apiClient.post('/auth/resend-otp', { email });
+    return response.data;
+  },
   login: async (email, password) => {
     const response = await apiClient.post('/auth/login', { email, password });
+    return response.data;
+  },
+  verifyLoginOtp: async (email, otp) => {
+    const response = await apiClient.post('/auth/verify-login-otp', { email, otp });
+    return response.data;
+  },
+  googleLogin: async (data) => {
+    const response = await apiClient.post('/auth/google', data);
     return response.data;
   },
   getMe: async () => {
@@ -89,4 +109,5 @@ export const authService = {
     return response.data;
   }
 };
+
 

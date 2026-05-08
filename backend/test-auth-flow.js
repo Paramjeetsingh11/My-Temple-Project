@@ -1,0 +1,82 @@
+require('dotenv').config();
+const axios = require('axios');
+const { db } = require('./config/db');
+
+const API_URL = 'http://localhost:5000/api';
+const testUser = {
+  name: 'Unified Test User',
+  email: `unified_${Date.now()}@example.com`,
+  password: 'password123'
+};
+
+async function runTests() {
+  try {
+    console.log('🚀 STARTING UNIFIED AUTH SYSTEM TESTS\n');
+
+    // 1. REGISTER
+    console.log('📝 Testing Unified Registration (Step 1)...');
+    const regRes = await axios.post(`${API_URL}/auth/register`, testUser);
+    console.log(`✅ Registration Step 1: ${regRes.data.message}`);
+
+    // 2. FETCH REGISTER OTP
+    console.log('🔍 Fetching Register OTP...');
+    const [users] = await db.query('SELECT otp FROM users WHERE email = ?', [testUser.email]);
+    const regOtp = users[0].otp;
+    console.log(`✅ Found Register OTP: ${regOtp}`);
+
+    // 3. VERIFY REGISTER OTP
+    console.log('🛡️ Testing Unified Register Verification (Step 2)...');
+    const verifyRegRes = await axios.post(`${API_URL}/auth/verify-register-otp`, {
+      email: testUser.email,
+      otp: regOtp
+    });
+    console.log(`✅ Registration Step 2: ${verifyRegRes.data.message}`);
+
+    // 4. LOGIN STEP 1
+    console.log('🔑 Testing Unified Login (Step 1: Password)...');
+    const loginStep1Res = await axios.post(`${API_URL}/auth/login`, {
+      email: testUser.email,
+      password: testUser.password
+    });
+    console.log(`✅ Login Step 1: ${loginStep1Res.data.message}`);
+
+    // 5. FETCH LOGIN OTP
+    console.log('🔍 Fetching Login OTP...');
+    const [users2] = await db.query('SELECT otp FROM users WHERE email = ?', [testUser.email]);
+    const loginOtp = users2[0].otp;
+    console.log(`✅ Found Login OTP: ${loginOtp}`);
+
+    // 6. VERIFY LOGIN OTP
+    console.log('🛡️ Testing Unified Login Verification (Step 2: OTP)...');
+    
+    const loginStep2ResCorrect = await axios.post(`${API_URL}/auth/verify-login-otp`, {
+      email: testUser.email,
+      otp: loginOtp
+    });
+
+    console.log(`✅ Login Step 2 Success. User: ${loginStep2ResCorrect.data.user.name}`);
+    const token = loginStep2ResCorrect.data.token;
+
+    // 7. PROTECTED ROUTE
+    console.log('🔓 Testing Protected Route (/me)...');
+    const meRes = await axios.get(`${API_URL}/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    console.log(`✅ Auth verified. User role: ${meRes.data.role}`);
+
+    console.log('\n✨ ALL UNIFIED AUTH TESTS PASSED SUCCESSFULLY');
+    process.exit(0);
+  } catch (err) {
+    console.error('\n❌ AUTH TEST FAILED');
+    if (err.response) {
+      console.error('Response Data:', err.response.data);
+      console.error('Response Status:', err.response.status);
+    } else {
+      console.error('Error Message:', err.message);
+    }
+    process.exit(1);
+  }
+
+}
+
+runTests();

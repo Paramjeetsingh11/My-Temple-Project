@@ -18,16 +18,18 @@ async function init() {
 
     await db.query(`
       CREATE TABLE IF NOT EXISTS users (
-
         id INT AUTO_INCREMENT PRIMARY KEY,
         name VARCHAR(255) NOT NULL,
         email VARCHAR(255) NOT NULL UNIQUE,
         role ENUM('user', 'admin', 'trustee', 'operator') DEFAULT 'user',
-        status ENUM('active', 'inactive') DEFAULT 'active',
+        is_verified BOOLEAN DEFAULT FALSE,
+        otp VARCHAR(6),
+        otp_expiry TIMESTAMP NULL,
         password VARCHAR(255) NOT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )
     `);
+
 
     await db.query(`
       CREATE TABLE IF NOT EXISTS temples (
@@ -161,12 +163,14 @@ async function init() {
       const hashedUser = await bcrypt.hash('user123', 10);
 
       await db.query(`
-        INSERT INTO users (name, email, role, password) VALUES 
-        ('Super Admin', 'admin@example.com', 'admin', ?),
-        ('Trustee', 'trustee@example.com', 'trustee', ?),
-        ('Operator', 'operator@example.com', 'operator', ?),
-        ('Regular User', 'user@example.com', 'user', ?)
+        INSERT INTO users (name, email, role, password, is_verified) VALUES 
+        ('Super Admin', 'admin@example.com', 'admin', ?, TRUE),
+        ('Trustee', 'trustee@example.com', 'trustee', ?, TRUE),
+        ('Operator', 'operator@example.com', 'operator', ?, TRUE),
+        ('Regular User', 'user@example.com', 'user', ?, TRUE)
       `, [hashedAdmin, hashedTrustee, hashedOperator, hashedUser]);
+
+
       console.log('Users seeded.');
     } else {
       console.log('Users already seeded.');
