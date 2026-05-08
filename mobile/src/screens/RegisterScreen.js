@@ -1,11 +1,12 @@
-import React, { useState, useRef } from 'react';
-import { Platform, View, Text, SafeAreaView, TouchableOpacity, TextInput, Alert, ScrollView, KeyboardAvoidingView } from 'react-native';
+import React, { useState, useRef, useEffect } from 'react';
+import { Platform, View, Text, SafeAreaView, TouchableOpacity, TextInput, ActivityIndicator, ScrollView, KeyboardAvoidingView } from 'react-native';
 import { MotiView } from 'moti';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS } from '../utils/theme';
 import AnimatedButton from '../components/AnimatedButton';
 import { User, Mail, Lock, ChevronLeft, ArrowRight, ShieldCheck } from 'lucide-react-native';
 import { authService } from '../api/services';
+import { Snackbar } from 'react-native-paper';
 
 const RegisterScreen = ({ navigation }) => {
   const [loading, setLoading] = useState(false);
@@ -14,21 +15,42 @@ const RegisterScreen = ({ navigation }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
+  const [timer, setTimer] = useState(0);
+  const [snackbar, setSnackbar] = useState({ visible: false, message: '', type: 'default' });
   const otpRefs = useRef([]);
+
+  useEffect(() => {
+    let interval;
+    if (timer > 0) {
+      interval = setInterval(() => {
+        setTimer((prev) => prev - 1);
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [timer]);
+
+  const showMsg = (message, type = 'default') => {
+    setSnackbar({ visible: true, message, type });
+  };
 
   const handleInitialRegister = async () => {
     if (!name || !email || !password) {
-      Alert.alert("Missing Fields", "Please fill in all details to create your account.");
+      showMsg("Please fill in all details", "error");
+      return;
+    }
+    if (password.length < 6) {
+      showMsg("Password must be at least 6 characters", "error");
       return;
     }
     
     try {
       setLoading(true);
-      await authService.register(name, email, password);
+      const res = await authService.register(name, email, password);
       setOtpSent(true);
-      Alert.alert("OTP Sent", "A 6-digit verification code has been sent to your email.");
+      setTimer(300);
+      showMsg(res.message || "OTP sent to your email", "success");
     } catch (err) {
-      Alert.alert("Registration Error", err.response?.data?.error || "Unable to create account.");
+      showMsg(err.response?.data?.error || "Registration failed", "error");
     } finally {
       setLoading(false);
     }
@@ -36,16 +58,34 @@ const RegisterScreen = ({ navigation }) => {
 
   const handleVerifyOtp = async () => {
     const otpString = otp.join('');
-    if (otpString.length !== 6) return;
+    if (otpString.length !== 6) {
+      showMsg("Please enter 6-digit OTP", "error");
+      return;
+    }
 
     try {
       setLoading(true);
-      await authService.verifyRegisterOtp(email, otpString);
-      Alert.alert("Success", "Account verified! You can now sign in.", [
-        { text: "Sign In Now", onPress: () => navigation.navigate('Login') }
-      ]);
+      const res = await authService.verifyRegisterOtp(email, otpString);
+      showMsg("Account verified successfully!", "success");
+      setTimeout(() => {
+        navigation.navigate('Login');
+      }, 2000);
     } catch (err) {
-      Alert.alert("Verification Failed", "Incorrect or expired OTP.");
+      showMsg(err.response?.data?.error || "Verification failed", "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (timer > 270) return;
+    try {
+      setLoading(true);
+      const res = await authService.resendOtp(email, 'register');
+      setTimer(300);
+      showMsg(res.message || "New OTP sent", "success");
+    } catch (err) {
+      showMsg("Failed to resend OTP", "error");
     } finally {
       setLoading(false);
     }
@@ -58,6 +98,18 @@ const RegisterScreen = ({ navigation }) => {
     if (value && index < 5) otpRefs.current[index + 1].focus();
   };
 
+  const handleKeyPress = (e, index) => {
+    if (e.nativeEvent.key === 'Backspace' && !otp[index] && index > 0) {
+      otpRefs.current[index - 1].focus();
+    }
+  };
+
+  const formatTime = (seconds) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+  };
+
   return (
     <SafeAreaView className="flex-1 bg-white">
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1">
@@ -67,15 +119,12 @@ const RegisterScreen = ({ navigation }) => {
               from={{ opacity: 0, translateY: 30 }}
               animate={{ opacity: 1, translateY: 0 }}
               className="bg-white rounded-[36px] px-7 py-10"
-              style={{
-                shadowColor: '#000',
-                shadowOffset: { width: 0, height: 24 },
-                shadowOpacity: 0.12,
-                shadowRadius: 32,
-                elevation: 10,
-              }}
+              style={{ shadowColor: '#000', shadowOffset: { width: 0, height: 24 }, shadowOpacity: 0.12, shadowRadius: 32, elevation: 10 }}
             >
-              <TouchableOpacity onPress={() => navigation.goBack()} className="absolute top-6 left-6 p-2 bg-gray-50 rounded-full z-10">
+              <TouchableOpacity onPress={() => {
+                  if (otpSent) setOtpSent(false);
+                  else navigation.goBack();
+              }} className="absolute top-6 left-6 p-2 bg-gray-50 rounded-full z-10">
                 <ChevronLeft size={20} color={COLORS.dark} />
               </TouchableOpacity>
 
@@ -83,15 +132,15 @@ const RegisterScreen = ({ navigation }) => {
                 <View className="w-16 h-16 bg-orange-50 items-center justify-center rounded-2xl mb-4">
                   {otpSent ? <ShieldCheck size={32} color={COLORS.primary} /> : <User size={32} color={COLORS.primary} />}
                 </View>
-                <Text className="text-3xl font-bold text-dark text-center" style={{ letterSpacing: -0.6 }}>
+                <Text className="text-2xl font-bold text-dark text-center">
                   {otpSent ? "Verify Email" : "Create Account"}
                 </Text>
                 <Text className="text-gray-500 mt-1 text-center font-medium">
-                  {otpSent ? `Enter the code sent to ${email}` : "Join the Tirtha Kshetra community"}
+                  {otpSent ? `Enter the code sent to\n${email}` : "Join the Tirtha Kshetra community"}
                 </Text>
               </MotiView>
 
-              <View className="space-y-4">
+              <View>
                 {!otpSent ? (
                   <MotiView from={{ opacity: 0 }} animate={{ opacity: 1 }}>
                     <View className="mb-4">
@@ -118,26 +167,54 @@ const RegisterScreen = ({ navigation }) => {
                       </View>
                     </View>
 
-                    <AnimatedButton title={loading ? "Creating..." : "Register Free"} onPress={handleInitialRegister} variant="primary" icon={<ArrowRight size={20} color="white" />} />
+                    <AnimatedButton 
+                        title={loading ? "Creating..." : "Register Free"} 
+                        onPress={handleInitialRegister} 
+                        variant="primary" 
+                        disabled={loading}
+                        icon={<ArrowRight size={20} color="white" />} 
+                    />
                   </MotiView>
                 ) : (
                   <MotiView from={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}>
-                    <View className="flex-row justify-between mb-8">
+                    <View className="flex-row justify-between mb-6">
                       {otp.map((digit, i) => (
                         <TextInput
                           key={i}
                           ref={el => otpRefs.current[i] = el}
                           value={digit}
                           onChangeText={v => handleOtpInput(v, i)}
+                          onKeyPress={e => handleKeyPress(e, i)}
                           keyboardType="numeric"
                           maxLength={1}
-                          className="w-10 h-12 bg-gray-50 border border-gray-100 rounded-xl text-center text-lg font-bold text-dark"
+                          className="w-10 h-12 bg-gray-50 border border-gray-200 rounded-xl text-center text-lg font-bold text-dark"
                         />
                       ))}
                     </View>
-                    <AnimatedButton title={loading ? "Verifying..." : "Verify & Complete"} onPress={handleVerifyOtp} variant="primary" />
-                    <TouchableOpacity onPress={() => setOtpSent(false)} className="mt-6 items-center">
-                      <Text className="text-primary font-bold">Edit Details</Text>
+
+                    <View className="items-center mb-6">
+                        {timer > 0 ? (
+                          <Text className="text-gray-400 text-xs font-medium">OTP expires in <Text className="text-primary">{formatTime(timer)}</Text></Text>
+                        ) : (
+                          <Text className="text-red-400 text-xs font-medium">OTP expired. Please resend.</Text>
+                        )}
+                    </View>
+
+                    <AnimatedButton 
+                        title={loading ? "Verifying..." : "Verify & Complete"} 
+                        onPress={handleVerifyOtp} 
+                        variant="primary" 
+                        disabled={loading || timer === 0}
+                    />
+
+                    <TouchableOpacity 
+                        onPress={handleResendOtp} 
+                        className={`mt-6 items-center ${timer > 270 ? 'opacity-50' : ''}`}
+                        disabled={loading || timer > 270}
+                    >
+                        <Text className="text-primary font-bold">
+                            {timer > 270 ? `Resend in ${timer - 270}s` : "Resend OTP Code"}
+                        </Text>
                     </TouchableOpacity>
                   </MotiView>
                 )}
@@ -152,6 +229,15 @@ const RegisterScreen = ({ navigation }) => {
           </LinearGradient>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <Snackbar
+        visible={snackbar.visible}
+        onDismiss={() => setSnackbar({ ...snackbar, visible: false })}
+        duration={3000}
+        style={{ backgroundColor: snackbar.type === 'error' ? '#EF4444' : (snackbar.type === 'success' ? '#10B981' : '#333'), borderRadius: 12 }}
+      >
+        {snackbar.message}
+      </Snackbar>
     </SafeAreaView>
   );
 };

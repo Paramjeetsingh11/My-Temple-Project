@@ -21,6 +21,7 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const favoriteRoutes = require('./routes/favorites');
 
+const session = require('express-session');
 const app = express();
 
 
@@ -36,7 +37,17 @@ app.use('/api/', limiter);
 
 app.use(cors());
 app.use(express.json());
+
+// Session configuration for Passport
+app.use(session({
+  secret: process.env.SESSION_SECRET || 'tirtha_kshetra_session_secret_99',
+  resave: false,
+  saveUninitialized: false,
+  cookie: { secure: false } // Set to true if using HTTPS
+}));
+
 app.use(passport.initialize());
+app.use(passport.session());
 
 
 

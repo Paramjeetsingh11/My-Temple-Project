@@ -19,24 +19,31 @@ exports.register = async (req, res, next) => {
     
     const hashedPassword = await bcrypt.hash(password, 10);
     const otp = generateOTP();
-    const otpExpiry = new Date(Date.now() + 5 * 60 * 1000); // 5 mins
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 mins
     
     if (existing.length > 0) {
       // Retry registration for unverified user
       await db.query(
         'UPDATE users SET name = ?, password = ?, otp = ?, otp_expiry = ? WHERE email = ?',
-        [name, hashedPassword, otp, otpExpiry, email]
+        [name, hashedPassword, otp, expiresAt, email]
       );
     } else {
       // New unverified record
       await db.query(
         'INSERT INTO users (name, email, password, role, is_verified, otp, otp_expiry) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [name, email, hashedPassword, 'user', false, otp, otpExpiry]
+        [name, email, hashedPassword, 'user', false, otp, expiresAt]
       );
     }
+
+    // Also store in otps table
+    await db.query('DELETE FROM otps WHERE email = ? AND purpose = "register"', [email]);
+    await db.query(
+      'INSERT INTO otps (email, otp, purpose, expires_at) VALUES (?, ?, ?, ?)',
+      [email, otp, 'register', expiresAt]
+    );
     
-    await sendOTP(email, otp);
-    res.json({ message: 'OTP sent successfully' });
+    await sendOTP(email, otp, 'register');
+    res.json({ message: 'Registration successful. Please verify your email.' });
   } catch (err) {
     next(err);
   }
@@ -46,16 +53,23 @@ exports.register = async (req, res, next) => {
 exports.verifyRegisterOtp = async (req, res, next) => {
   try {
     const { email, otp } = req.body;
-    const [users] = await db.query(
-      'SELECT * FROM users WHERE email = ? AND otp = ? AND otp_expiry > NOW()',
+    
+    // Check otps table
+    const [otpRecords] = await db.query(
+      'SELECT * FROM otps WHERE email = ? AND otp = ? AND purpose = "register" AND expires_at > NOW() AND verified = FALSE',
       [email, otp]
     );
     
-    if (users.length === 0) {
+    if (otpRecords.length === 0) {
       return res.status(400).json({ error: 'Invalid or expired OTP' });
     }
     
+    // Mark OTP as verified
+    await db.query('UPDATE otps SET verified = TRUE WHERE id = ?', [otpRecords[0].id]);
+    
+    // Update user
     await db.query('UPDATE users SET is_verified = TRUE, otp = NULL, otp_expiry = NULL WHERE email = ?', [email]);
+    
     res.json({ message: 'Email verified successfully. You can now login.' });
   } catch (err) {
     next(err);
@@ -85,12 +99,21 @@ exports.login = async (req, res, next) => {
     }
     
     const otp = generateOTP();
-    const otpExpiry = new Date(Date.now() + 5 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
     
-    await db.query('UPDATE users SET otp = ?, otp_expiry = ? WHERE id = ?', [otp, otpExpiry, user.id]);
-    await sendOTP(email, otp);
+    // Update users table
+    await db.query('UPDATE users SET otp = ?, otp_expiry = ? WHERE id = ?', [otp, expiresAt, user.id]);
     
-    res.json({ message: 'OTP sent' });
+    // Update otps table
+    await db.query('DELETE FROM otps WHERE email = ? AND purpose = "login"', [email]);
+    await db.query(
+      'INSERT INTO otps (email, otp, purpose, expires_at) VALUES (?, ?, ?, ?)',
+      [email, otp, 'login', expiresAt]
+    );
+    
+    await sendOTP(email, otp, 'login');
+    
+    res.json({ message: 'Verification code sent to your email.' });
   } catch (err) {
     next(err);
   }
@@ -101,17 +124,25 @@ exports.verifyLoginOtp = async (req, res, next) => {
   try {
     const { email, otp } = req.body;
     
-    const [users] = await db.query(
-      'SELECT * FROM users WHERE email = ? AND otp = ? AND otp_expiry > NOW()',
+    // Check otps table
+    const [otpRecords] = await db.query(
+      'SELECT * FROM otps WHERE email = ? AND otp = ? AND purpose = "login" AND expires_at > NOW() AND verified = FALSE',
       [email, otp]
     );
     
-    if (users.length === 0) {
+    if (otpRecords.length === 0) {
       return res.status(400).json({ error: 'Invalid or expired OTP' });
     }
     
+    const [users] = await db.query('SELECT * FROM users WHERE email = ?', [email]);
+    if (users.length === 0) return res.status(404).json({ error: 'User not found' });
     const user = users[0];
-    // Clear OTP immediately
+
+    // Mark OTP as verified and delete old ones
+    await db.query('UPDATE otps SET verified = TRUE WHERE id = ?', [otpRecords[0].id]);
+    await db.query('DELETE FROM otps WHERE email = ? AND expires_at < NOW()', [email]);
+    
+    // Clear OTP from users table immediately
     await db.query('UPDATE users SET otp = NULL, otp_expiry = NULL WHERE id = ?', [user.id]);
     
     const token = jwt.sign(
@@ -126,19 +157,25 @@ exports.verifyLoginOtp = async (req, res, next) => {
   }
 };
 
-// 5. GOOGLE LOGIN CALLBACK (Issuing JWT after Passport Success)
+// 5. GOOGLE LOGIN CALLBACK
 exports.googleCallback = async (req, res) => {
-    // Passport handles the user creation/finding
-    const user = req.user;
-    
-    const token = jwt.sign(
-      { id: user.id, role: user.role }, 
-      process.env.JWT_SECRET || 'super_secret_jwt_key_123', 
-      { expiresIn: '7d' }
-    );
-    
-    // Redirect to frontend with token
-    res.redirect(`${process.env.FRONTEND_URL}/login?token=${token}&user=${encodeURIComponent(JSON.stringify(user))}`);
+    try {
+        const user = req.user;
+        
+        const token = jwt.sign(
+          { id: user.id, role: user.role }, 
+          process.env.JWT_SECRET || 'super_secret_jwt_key_123', 
+          { expiresIn: '7d' }
+        );
+        
+        // Redirect to frontend with token
+        // Use the URL requested by the user for local development/web
+        const redirectUrl = `http://localhost:8081/auth/success?token=${token}&user=${encodeURIComponent(JSON.stringify(user))}`;
+        res.redirect(redirectUrl);
+    } catch (err) {
+        console.error('Google Callback Error:', err);
+        res.redirect('http://localhost:8081/login?error=google_failed');
+    }
 };
 
 exports.getMe = async (req, res, next) => {
@@ -153,15 +190,27 @@ exports.getMe = async (req, res, next) => {
 
 exports.resendOtp = async (req, res, next) => {
   try {
-    const { email } = req.body;
+    const { email, purpose } = req.body; // purpose: 'register' or 'login'
+    if (!email || !purpose) return res.status(400).json({ error: 'Email and purpose are required' });
+
     const otp = generateOTP();
-    const otpExpiry = new Date(Date.now() + 5 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
     
-    const [result] = await db.query('UPDATE users SET otp = ?, otp_expiry = ? WHERE email = ?', [otp, otpExpiry, email]);
-    if (result.affectedRows === 0) return res.status(404).json({ error: 'User not found' });
+    const [users] = await db.query('SELECT * FROM users WHERE email = ?', [email]);
+    if (users.length === 0) return res.status(404).json({ error: 'User not found' });
     
-    await sendOTP(email, otp);
-    res.json({ message: 'OTP resent' });
+    // Update users table
+    await db.query('UPDATE users SET otp = ?, otp_expiry = ? WHERE email = ?', [otp, expiresAt, email]);
+    
+    // Update otps table
+    await db.query('DELETE FROM otps WHERE email = ? AND purpose = ?', [email, purpose]);
+    await db.query(
+      'INSERT INTO otps (email, otp, purpose, expires_at) VALUES (?, ?, ?, ?)',
+      [email, otp, purpose, expiresAt]
+    );
+    
+    await sendOTP(email, otp, purpose);
+    res.json({ message: 'A new OTP has been sent to your email.' });
   } catch (err) {
     next(err);
   }

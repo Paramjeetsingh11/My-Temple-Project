@@ -1,15 +1,40 @@
-# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
-
-# dependencies
+# =========================================
+# Dependencies
+# =========================================
 node_modules/
+backend/node_modules/
+mobile/node_modules/
 
-# Expo
+# =========================================
+# Expo / React Native
+# =========================================
 .expo/
 dist/
 web-build/
 expo-env.d.ts
 
-# Native
+# Expo logs
+expo-debug.log*
+expo-start.log
+expo-web.log
+*.log
+
+# Metro
+.metro-health-check*
+
+# =========================================
+# Environment Variables / Secrets
+# =========================================
+.env
+.env.*
+!.env.example
+backend/.env
+mobile/.env
+.env*.local
+
+# =========================================
+# Native / Build Files
+# =========================================
 .kotlin/
 *.orig.*
 *.jks
@@ -17,25 +42,45 @@ expo-env.d.ts
 *.p12
 *.key
 *.mobileprovision
+*.pem
 
-# Metro
-.metro-health-check*
+# Generated native folders
+/ios
+/android
 
-# debug
+# =========================================
+# Build Outputs
+# =========================================
+build/
+dist/
+coverage/
+
+# =========================================
+# TypeScript
+# =========================================
+*.tsbuildinfo
+
+# =========================================
+# Debug Files
+# =========================================
 npm-debug.*
 yarn-debug.*
 yarn-error.*
 
-# macOS
+# =========================================
+# OS Files
+# =========================================
 .DS_Store
-*.pem
+Thumbs.db
 
-# local env files
-.env*.local
+# =========================================
+# IDE Files
+# =========================================
+.vscode/
+.idea/
 
-# typescript
-*.tsbuildinfo
-
-# generated native folders
-/ios
-/android
+# =========================================
+# Temporary Files
+# =========================================
+*.tmp
+*.temp

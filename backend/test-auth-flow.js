@@ -18,10 +18,10 @@ async function runTests() {
     const regRes = await axios.post(`${API_URL}/auth/register`, testUser);
     console.log(`✅ Registration Step 1: ${regRes.data.message}`);
 
-    // 2. FETCH REGISTER OTP
-    console.log('🔍 Fetching Register OTP...');
-    const [users] = await db.query('SELECT otp FROM users WHERE email = ?', [testUser.email]);
-    const regOtp = users[0].otp;
+    // 2. FETCH REGISTER OTP (from otps table)
+    console.log('🔍 Fetching Register OTP from DB...');
+    const [otpRecords] = await db.query('SELECT otp FROM otps WHERE email = ? AND purpose = "register"', [testUser.email]);
+    const regOtp = otpRecords[0].otp;
     console.log(`✅ Found Register OTP: ${regOtp}`);
 
     // 3. VERIFY REGISTER OTP
@@ -41,9 +41,9 @@ async function runTests() {
     console.log(`✅ Login Step 1: ${loginStep1Res.data.message}`);
 
     // 5. FETCH LOGIN OTP
-    console.log('🔍 Fetching Login OTP...');
-    const [users2] = await db.query('SELECT otp FROM users WHERE email = ?', [testUser.email]);
-    const loginOtp = users2[0].otp;
+    console.log('🔍 Fetching Login OTP from DB...');
+    const [otpRecords2] = await db.query('SELECT otp FROM otps WHERE email = ? AND purpose = "login"', [testUser.email]);
+    const loginOtp = otpRecords2[0].otp;
     console.log(`✅ Found Login OTP: ${loginOtp}`);
 
     // 6. VERIFY LOGIN OTP
@@ -64,12 +64,20 @@ async function runTests() {
     });
     console.log(`✅ Auth verified. User role: ${meRes.data.role}`);
 
+    // 8. RESEND OTP
+    console.log('🔄 Testing Resend OTP...');
+    const resendRes = await axios.post(`${API_URL}/auth/resend-otp`, {
+      email: testUser.email,
+      purpose: 'login'
+    });
+    console.log(`✅ Resend OTP Success: ${resendRes.data.message}`);
+
     console.log('\n✨ ALL UNIFIED AUTH TESTS PASSED SUCCESSFULLY');
     process.exit(0);
   } catch (err) {
     console.error('\n❌ AUTH TEST FAILED');
     if (err.response) {
-      console.error('Response Data:', err.response.data);
+      console.error('Response Data:', JSON.stringify(err.response.data, null, 2));
       console.error('Response Status:', err.response.status);
     } else {
       console.error('Error Message:', err.message);

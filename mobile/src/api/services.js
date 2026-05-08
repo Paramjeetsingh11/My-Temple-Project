@@ -88,8 +88,8 @@ export const authService = {
     const response = await apiClient.post('/auth/verify-register-otp', { email, otp });
     return response.data;
   },
-  resendOtp: async (email) => {
-    const response = await apiClient.post('/auth/resend-otp', { email });
+  resendOtp: async (email, purpose = 'register') => {
+    const response = await apiClient.post('/auth/resend-otp', { email, purpose });
     return response.data;
   },
   login: async (email, password) => {
@@ -100,9 +100,11 @@ export const authService = {
     const response = await apiClient.post('/auth/verify-login-otp', { email, otp });
     return response.data;
   },
-  googleLogin: async (data) => {
-    const response = await apiClient.post('/auth/google', data);
-    return response.data;
+  googleLogin: async () => {
+    // This typically redirects to the backend auth URL
+    // For mobile, we might use Linking or a WebView, 
+    // but for this MVP, we'll assume the backend handles it via redirect
+    window.location.href = `${apiClient.defaults.baseURL}/auth/google`;
   },
   getMe: async () => {
     const response = await apiClient.get('/auth/me');

@@ -11,7 +11,7 @@ async function init() {
 
     console.log('Cleaning existing tables...');
     await db.query('SET FOREIGN_KEY_CHECKS = 0');
-    await db.query('DROP TABLE IF EXISTS favorites, notifications, approvals, donations, bookings, rooms, events, aarti_schedule, temples, users');
+    await db.query('DROP TABLE IF EXISTS favorites, notifications, approvals, donations, bookings, rooms, events, aarti_schedule, temples, users, otps');
     await db.query('SET FOREIGN_KEY_CHECKS = 1');
 
     console.log('Creating tables...');
@@ -26,7 +26,22 @@ async function init() {
         otp VARCHAR(6),
         otp_expiry TIMESTAMP NULL,
         password VARCHAR(255) NOT NULL,
+        google_id VARCHAR(255) UNIQUE,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS otps (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        email VARCHAR(255) NOT NULL,
+        otp VARCHAR(6) NOT NULL,
+        purpose ENUM('register', 'login') NOT NULL,
+        expires_at TIMESTAMP NOT NULL,
+        verified BOOLEAN DEFAULT FALSE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX (email),
+        INDEX (otp)
       )
     `);
 
