@@ -7,7 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import './src/styles/tailwind-web.css';
 
 const linking = {
-  prefixes: ['http://localhost:8081', 'tirthakshetra://'],
+  prefixes: ['http://localhost:8081', 'http://192.168.56.1:8081', 'tirthakshetra://'],
   config: {
     screens: {
       Splash: '',

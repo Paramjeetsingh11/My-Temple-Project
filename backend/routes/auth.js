@@ -13,10 +13,15 @@ router.post('/verify-login-otp', authController.verifyLoginOtp);
 router.post('/resend-otp', authController.resendOtp);
 
 // Google OAuth Routes
-router.get('/google', passport.authenticate('google', { 
-  scope: ['profile', 'email'],
-  prompt: 'select_account' 
-}));
+router.get('/google', (req, res, next) => {
+  const { platform } = req.query;
+  
+  passport.authenticate('google', { 
+    scope: ['profile', 'email'],
+    prompt: 'select_account',
+    state: platform || 'web'
+  })(req, res, next);
+});
 
 router.get('/google/callback', 
   passport.authenticate('google', { failureRedirect: '/login', session: false }),

@@ -1,3 +1,4 @@
+import { Platform, Linking } from 'react-native';
 import apiClient from './client';
 
 export const templeService = {
@@ -101,10 +102,20 @@ export const authService = {
     return response.data;
   },
   googleLogin: async () => {
-    // This typically redirects to the backend auth URL
-    // For mobile, we might use Linking or a WebView, 
-    // but for this MVP, we'll assume the backend handles it via redirect
-    window.location.href = `${apiClient.defaults.baseURL}/auth/google`;
+    const platform = Platform.OS;
+    const baseUrl = apiClient.defaults.baseURL;
+    const googleAuthUrl = `${baseUrl}/auth/google?platform=${platform}`;
+    
+    if (platform === 'web') {
+      window.location.href = googleAuthUrl;
+    } else {
+      const supported = await Linking.canOpenURL(googleAuthUrl);
+      if (supported) {
+        await Linking.openURL(googleAuthUrl);
+      } else {
+        throw new Error("Unable to open Google login");
+      }
+    }
   },
   getMe: async () => {
     const response = await apiClient.get('/auth/me');

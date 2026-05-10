@@ -9,6 +9,10 @@ import { authService } from '../api/services';
 import apiClient from '../api/client';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Snackbar } from 'react-native-paper';
+import * as WebBrowser from 'expo-web-browser';
+import * as AuthSession from 'expo-auth-session';
+
+WebBrowser.maybeCompleteAuthSession();
 
 const LoginScreen = ({ navigation }) => {
   const [loading, setLoading] = useState(false);
@@ -103,20 +107,41 @@ const LoginScreen = ({ navigation }) => {
   const handleGoogleLogin = async () => {
     try {
       setLoading(true);
-      // Backend URL for Google Auth
-      const googleAuthUrl = 'http://localhost:5000/api/auth/google';
+      const platform = Platform.OS;
+      const baseUrl = apiClient.defaults.baseURL;
       
-      if (Platform.OS === 'web') {
+      if (platform === 'web') {
+        const googleAuthUrl = `${baseUrl}/auth/google?platform=web`;
         window.location.href = googleAuthUrl;
       } else {
-        const supported = await Linking.canOpenURL(googleAuthUrl);
-        if (supported) {
-          await Linking.openURL(googleAuthUrl);
-        } else {
-          showMsg("Unable to open Google login", "error");
+        const redirectUri = AuthSession.makeRedirectUri({ scheme: 'tirthakshetra' });
+        const googleAuthUrl = `${baseUrl}/auth/google?platform=${encodeURIComponent(redirectUri)}`;
+        
+        const result = await WebBrowser.openAuthSessionAsync(googleAuthUrl, redirectUri);
+        
+        if (result.type === 'success' && result.url) {
+          // Parse token and user from the URL
+          const urlObj = new URL(result.url);
+          const token = urlObj.searchParams.get('token');
+          const userStr = urlObj.searchParams.get('user');
+          
+          if (token && userStr) {
+            const user = JSON.parse(decodeURIComponent(userStr));
+            await AsyncStorage.setItem('token', token);
+            await AsyncStorage.setItem('user', JSON.stringify(user));
+            apiClient.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+            
+            showMsg("Login successful!", "success");
+            setTimeout(() => {
+              navigation.replace('MainTabs');
+            }, 1000);
+          } else {
+            showMsg("Invalid response from server", "error");
+          }
         }
       }
     } catch (err) {
+      console.error(err);
       showMsg("Google login failed", "error");
     } finally {
       setLoading(false);

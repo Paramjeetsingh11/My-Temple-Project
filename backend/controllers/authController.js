@@ -161,6 +161,7 @@ exports.verifyLoginOtp = async (req, res, next) => {
 exports.googleCallback = async (req, res) => {
     try {
         const user = req.user;
+        const platform = req.query.state || 'web';
         
         const token = jwt.sign(
           { id: user.id, role: user.role }, 
@@ -168,13 +169,46 @@ exports.googleCallback = async (req, res) => {
           { expiresIn: '7d' }
         );
         
-        // Redirect to frontend with token
-        // Use the URL requested by the user for local development/web
-        const redirectUrl = `http://localhost:8081/auth/success?token=${token}&user=${encodeURIComponent(JSON.stringify(user))}`;
+        const userData = encodeURIComponent(JSON.stringify({
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            role: user.role,
+            profile_image: user.profile_image
+        }));
+
+        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:8081';
+        let redirectUrl;
+
+        // If the platform looks like an Expo or custom URL scheme, use it as the base redirect
+        if (platform.includes('://')) {
+            const separator = platform.includes('?') ? '&' : '?';
+            redirectUrl = `${platform}${separator}token=${token}&user=${userData}`;
+        } else if (platform === 'mobile' || platform === 'android' || platform === 'ios') {
+            // Fallback for simple 'mobile' state
+            redirectUrl = `tirthakshetra://auth/success?token=${token}&user=${userData}`;
+        } else {
+            // Default to web
+            redirectUrl = `${frontendUrl}/auth/success?token=${token}&user=${userData}`;
+        }
+        
         res.redirect(redirectUrl);
     } catch (err) {
         console.error('Google Callback Error:', err);
-        res.redirect('http://localhost:8081/login?error=google_failed');
+        const platform = req.query.state || 'web';
+        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:8081';
+        let baseUrl;
+        
+        if (platform.includes('://')) {
+            baseUrl = platform;
+        } else if (platform === 'mobile' || platform === 'android' || platform === 'ios') {
+            baseUrl = 'tirthakshetra://login';
+        } else {
+            baseUrl = `${frontendUrl}/login`;
+        }
+        
+        const separator = baseUrl.includes('?') ? '&' : '?';
+        res.redirect(`${baseUrl}${separator}error=google_failed`);
     }
 };
 
