@@ -15,25 +15,38 @@ function AuthSuccessContent() {
     const handleAuth = () => {
       const token = searchParams.get('token');
       const userStr = searchParams.get('user');
+      const redirect = searchParams.get('redirect');
+
+      if (redirect === 'user_app') {
+        setError('Opening the Tirtha Kshetra mobile app to continue.');
+        return;
+      }
 
       if (token && userStr) {
         try {
           const user = JSON.parse(decodeURIComponent(userStr));
           
-          // Store token and user info
-          localStorage.setItem('token', token);
-          localStorage.setItem('user', JSON.stringify(user));
-          
-          toast.success('Login successful!');
-          router.push('/');
+          if (user.role === 'admin' || user.role === 'trustee' || user.role === 'operator') {
+            // Store token and user info for staff
+            localStorage.setItem('token', token);
+            localStorage.setItem('user', JSON.stringify(user));
+            
+            toast.success('Login successful!');
+            router.push('/');
+          } else {
+            // Normal user trying to log into admin panel
+            toast.success('Redirecting to the app...');
+            window.location.href = `tirthakshetra://auth/success?token=${token}&user=${encodeURIComponent(JSON.stringify(user))}`;
+            setTimeout(() => {
+              setError('Please open the Tirtha Kshetra mobile app to continue.');
+            }, 1000);
+          }
         } catch (err) {
           console.error('Error parsing user data:', err);
           setError('Failed to process login data.');
-          setTimeout(() => router.push('/login'), 2000);
         }
       } else {
-        setError('Missing authentication tokens.');
-        setTimeout(() => router.push('/login'), 2000);
+        setError('Missing authentication tokens. Please try logging in again.');
       }
     };
 
@@ -48,7 +61,7 @@ function AuthSuccessContent() {
       </CardHeader>
       <CardContent className="flex flex-col items-center justify-center py-8">
         {error ? (
-          <p className="text-red-500 text-center">{error}<br/>Redirecting to login...</p>
+          <p className="text-red-500 text-center">{error}</p>
         ) : (
           <>
             <Loader2 className="w-12 h-12 text-orange-600 animate-spin mb-4" />

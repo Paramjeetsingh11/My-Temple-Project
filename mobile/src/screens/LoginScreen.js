@@ -1,18 +1,30 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Platform, View, Text, SafeAreaView, TouchableOpacity, TextInput, ActivityIndicator, KeyboardAvoidingView, ScrollView, Linking } from 'react-native';
-import { MotiView, AnimatePresence } from 'moti';
+import { Platform, View, Text, SafeAreaView, TouchableOpacity, TextInput, KeyboardAvoidingView, ScrollView } from 'react-native';
+import { MotiView } from 'moti';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS } from '../utils/theme';
 import AnimatedButton from '../components/AnimatedButton';
-import { Globe, Mail, Lock, ChevronLeft, ArrowRight, CheckCircle2 } from 'lucide-react-native';
+import { Globe, Mail, Lock, ChevronLeft } from 'lucide-react-native';
 import { authService } from '../api/services';
 import apiClient from '../api/client';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Snackbar } from 'react-native-paper';
 import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session';
+import * as ExpoLinking from 'expo-linking';
+import { GOOGLE_WEB_CLIENT_ID, getExpoAuthProxyUrl, getNativeRedirectUri } from '../config';
 
 WebBrowser.maybeCompleteAuthSession();
+
+const getParamFromUrl = (url, key) => {
+  const parsed = ExpoLinking.parse(url);
+  if (parsed.queryParams?.[key]) return parsed.queryParams[key];
+
+  const marker = url.includes('#') ? '#' : '?';
+  const [, paramString = ''] = url.split(marker);
+  const params = new URLSearchParams(paramString);
+  return params.get(key);
+};
 
 const LoginScreen = ({ navigation }) => {
   const [loading, setLoading] = useState(false);
@@ -97,7 +109,7 @@ const LoginScreen = ({ navigation }) => {
       const res = await authService.resendOtp(email, 'login');
       setTimer(300);
       showMsg(res.message || "New OTP sent", "success");
-    } catch (err) {
+    } catch (_err) {
       showMsg("Failed to resend OTP", "error");
     } finally {
       setLoading(false);
@@ -108,25 +120,59 @@ const LoginScreen = ({ navigation }) => {
     try {
       setLoading(true);
       const platform = Platform.OS;
-      const baseUrl = apiClient.defaults.baseURL;
       
       if (platform === 'web') {
-        const googleAuthUrl = `${baseUrl}/auth/google?platform=web`;
-        window.location.href = googleAuthUrl;
+        const redirectUri = `${window.location.origin}/auth/success`;
+        await authService.googleLogin(redirectUri);
       } else {
-        const redirectUri = AuthSession.makeRedirectUri({ scheme: 'tirthakshetra' });
-        const googleAuthUrl = `${baseUrl}/auth/google?platform=${encodeURIComponent(redirectUri)}`;
+        const mobileConfig = GOOGLE_WEB_CLIENT_ID
+          ? { clientId: GOOGLE_WEB_CLIENT_ID, expoProxyUrl: null }
+          : await authService.getGoogleMobileConfig();
+        const googleClientId = mobileConfig.clientId;
+
+        if (!googleClientId) {
+          showMsg("Google mobile login is missing a client ID", "error");
+          return;
+        }
+
+        const googleRedirectUri = getExpoAuthProxyUrl(AuthSession, mobileConfig.expoProxyUrl);
+
+        if (!googleRedirectUri) {
+          showMsg("Expo auth proxy is not available. Sign in to Expo or set EXPO_PUBLIC_EXPO_AUTH_PROXY_URL.", "error");
+          return;
+        }
+
+        const returnUrl = getNativeRedirectUri(AuthSession);
+        const nonce = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const googleParams = new URLSearchParams({
+          client_id: googleClientId,
+          redirect_uri: googleRedirectUri,
+          response_type: 'id_token',
+          scope: 'openid profile email',
+          nonce,
+          prompt: 'select_account',
+        });
+        const googleAuthUrl = `https://accounts.google.com/o/oauth2/v2/auth?${googleParams.toString()}`;
+        const proxyUrl = `${googleRedirectUri}/start?${new URLSearchParams({
+          authUrl: googleAuthUrl,
+          returnUrl,
+        }).toString()}`;
         
-        const result = await WebBrowser.openAuthSessionAsync(googleAuthUrl, redirectUri);
+        const result = await WebBrowser.openAuthSessionAsync(proxyUrl, returnUrl);
         
         if (result.type === 'success' && result.url) {
-          // Parse token and user from the URL
-          const urlObj = new URL(result.url);
-          const token = urlObj.searchParams.get('token');
-          const userStr = urlObj.searchParams.get('user');
+          const idToken = result.params?.id_token || getParamFromUrl(result.url, 'id_token');
           
-          if (token && userStr) {
-            const user = JSON.parse(decodeURIComponent(userStr));
+          if (idToken) {
+            const authData = await authService.googleMobileLogin(idToken);
+            const token = authData.token || authData.data?.token;
+            const user = authData.user || authData.data?.user;
+
+            if (authData.success === false || !token || !user) {
+              showMsg(authData.error || "Invalid response from server", "error");
+              return;
+            }
+
             await AsyncStorage.setItem('token', token);
             await AsyncStorage.setItem('user', JSON.stringify(user));
             apiClient.defaults.headers.common['Authorization'] = `Bearer ${token}`;
@@ -136,13 +182,15 @@ const LoginScreen = ({ navigation }) => {
               navigation.replace('MainTabs');
             }, 1000);
           } else {
-            showMsg("Invalid response from server", "error");
+            showMsg("Google did not return an identity token", "error");
           }
+        } else if (result.type === 'cancel' || result.type === 'dismiss') {
+          showMsg("Google login cancelled", "default");
         }
       }
     } catch (err) {
       console.error(err);
-      showMsg("Google login failed", "error");
+      showMsg(err.response?.data?.error || "Google login failed", "error");
     } finally {
       setLoading(false);
     }
@@ -218,7 +266,7 @@ const LoginScreen = ({ navigation }) => {
                     icon={<Mail size={20} color={COLORS.white} />} 
                   />
                   <TouchableOpacity className="mt-6 items-center" onPress={() => navigation.navigate('Register')}>
-                    <Text className="text-gray-500 text-sm">Don't have an account? <Text className="text-primary font-bold">Register free</Text></Text>
+                    <Text className="text-gray-500 text-sm">{"Don't have an account? "}<Text className="text-primary font-bold">Register free</Text></Text>
                   </TouchableOpacity>
                 </View>
               ) : (

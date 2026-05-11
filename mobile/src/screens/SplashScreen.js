@@ -14,11 +14,12 @@ const SplashScreen = ({ navigation }) => {
         const token = await AsyncStorage.getItem('token');
         if (token) {
           apiClient.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+          await apiClient.get('/auth/me');
           navigation.replace('MainTabs');
         } else {
           navigation.replace('Login');
         }
-      } catch (err) {
+      } catch (_err) {
         navigation.replace('Login');
       }
     };

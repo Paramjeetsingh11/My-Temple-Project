@@ -29,8 +29,9 @@ export default function LoginPage() {
       
       toast.success('Login successful!');
       router.push('/');
-    } catch (err: any) {
-      toast.error(err.message || 'Login failed. Please check your credentials.');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Login failed. Please check your credentials.';
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -105,7 +106,7 @@ export default function LoginPage() {
               className="w-full h-11 border-gray-300 text-gray-700 hover:bg-gray-50"
               onClick={() => {
                 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
-                window.location.href = `${API_URL}/auth/google?platform=web`;
+                window.location.href = `${API_URL}/auth/google?platform=${encodeURIComponent(`${window.location.origin}/auth/success`)}`;
               }}
               disabled={loading}
             >

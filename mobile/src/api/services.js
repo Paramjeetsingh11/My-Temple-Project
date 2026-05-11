@@ -1,4 +1,4 @@
-import { Platform, Linking } from 'react-native';
+import { Platform } from 'react-native';
 import apiClient from './client';
 
 export const templeService = {
@@ -101,26 +101,21 @@ export const authService = {
     const response = await apiClient.post('/auth/verify-login-otp', { email, otp });
     return response.data;
   },
-  googleLogin: async () => {
-    const platform = Platform.OS;
-    const baseUrl = apiClient.defaults.baseURL;
-    const googleAuthUrl = `${baseUrl}/auth/google?platform=${platform}`;
-    
-    if (platform === 'web') {
-      window.location.href = googleAuthUrl;
-    } else {
-      const supported = await Linking.canOpenURL(googleAuthUrl);
-      if (supported) {
-        await Linking.openURL(googleAuthUrl);
-      } else {
-        throw new Error("Unable to open Google login");
-      }
-    }
+  googleLogin: async (platformRedirectUri) => {
+    const redirectTarget = Platform.OS === 'web' ? platformRedirectUri || window.location.origin : platformRedirectUri;
+    const googleAuthUrl = `${apiClient.defaults.baseURL}/auth/google?platform=${encodeURIComponent(redirectTarget)}`;
+    window.location.href = googleAuthUrl;
+  },
+  googleMobileLogin: async (idToken) => {
+    const response = await apiClient.post('/auth/google/mobile', { idToken });
+    return response.data;
+  },
+  getGoogleMobileConfig: async () => {
+    const response = await apiClient.get('/auth/google/mobile/config');
+    return response.data;
   },
   getMe: async () => {
     const response = await apiClient.get('/auth/me');
     return response.data;
   }
 };
-
-

@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { View, Text, ActivityIndicator, SafeAreaView } from 'react-native';
+import { Text, ActivityIndicator, SafeAreaView } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../api/client';
 import { COLORS } from '../utils/theme';
@@ -8,15 +8,13 @@ const AuthSuccessScreen = ({ route, navigation }) => {
   useEffect(() => {
     const handleAuth = async () => {
       try {
-        // In Expo Router or React Navigation, params might be passed differently
-        // If redirect from backend to http://localhost:8081/auth/success?token=...
-        // The params should be in route.params
         const { token, user } = route.params || {};
 
         if (token) {
           await AsyncStorage.setItem('token', token);
           if (user) {
-            await AsyncStorage.setItem('user', user);
+            const userValue = typeof user === 'string' ? decodeURIComponent(user) : JSON.stringify(user);
+            await AsyncStorage.setItem('user', userValue);
           }
           apiClient.defaults.headers.common['Authorization'] = `Bearer ${token}`;
           
@@ -31,7 +29,7 @@ const AuthSuccessScreen = ({ route, navigation }) => {
     };
 
     handleAuth();
-  }, [route.params]);
+  }, [route.params, navigation]);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: 'white', justifyContent: 'center', alignItems: 'center' }}>

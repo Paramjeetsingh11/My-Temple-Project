@@ -1,10 +1,111 @@
 // controllers/authController.js
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
+const { OAuth2Client } = require('google-auth-library');
 const { db } = require('../config/db');
 const { sendOTP } = require('../utils/emailService');
 
 const generateOTP = () => Math.floor(100000 + Math.random() * 900000).toString();
+const STAFF_ROLES = new Set(['admin', 'trustee', 'operator']);
+const googleClient = new OAuth2Client();
+
+const appendAuthParams = (baseUrl, token, userData) => {
+  const separator = baseUrl.includes('?') ? '&' : '?';
+  return `${baseUrl}${separator}token=${token}&user=${userData}`;
+};
+
+const normalizeSuccessRedirect = (target) => {
+  if (!target || target === 'web') {
+    return `${process.env.FRONTEND_URL || 'http://localhost:8081'}/auth/success`;
+  }
+
+  if (target === 'mobile' || target === 'android' || target === 'ios' || target === 'expo') {
+    return 'tirthakshetra://auth/success';
+  }
+
+  if (/^(tirthakshetra|exp):\/\//.test(target)) {
+    return target;
+  }
+
+  if (/^https?:\/\//.test(target)) {
+    const cleanTarget = target.endsWith('/') ? target.slice(0, -1) : target;
+    return cleanTarget.includes('/auth/success') ? cleanTarget : `${cleanTarget}/auth/success`;
+  }
+
+  return 'tirthakshetra://auth/success';
+};
+
+const normalizeFailureRedirect = (target) => {
+  const successUrl = normalizeSuccessRedirect(target);
+
+  if (successUrl.startsWith('tirthakshetra://')) {
+    return 'tirthakshetra://login';
+  }
+
+  if (successUrl.includes('/auth/success')) {
+    return successUrl.replace('/auth/success', '/login');
+  }
+
+  return 'tirthakshetra://login';
+};
+
+const createToken = (user) => jwt.sign(
+  { id: user.id, role: user.role },
+  process.env.JWT_SECRET || 'super_secret_jwt_key_123',
+  { expiresIn: '7d' }
+);
+
+const toAuthUser = (user) => ({
+  id: user.id,
+  name: user.name,
+  email: user.email,
+  role: user.role,
+  profile_image: user.profile_image
+});
+
+const getAllowedGoogleAudiences = () => [
+  process.env.GOOGLE_WEB_CLIENT_ID,
+  process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+  process.env.GOOGLE_ANDROID_CLIENT_ID,
+  process.env.GOOGLE_IOS_CLIENT_ID,
+  process.env.GOOGLE_CLIENT_ID
+].filter(Boolean);
+
+const getMobileGoogleClientId = () =>
+  process.env.GOOGLE_MOBILE_CLIENT_ID ||
+  process.env.GOOGLE_WEB_CLIENT_ID ||
+  process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ||
+  process.env.GOOGLE_CLIENT_ID;
+
+const findOrCreateGoogleUser = async ({ googleId, email, name, profileImage }) => {
+  let [users] = await db.query('SELECT * FROM users WHERE email = ?', [email]);
+
+  if (users.length === 0) {
+    const [result] = await db.query(
+      'INSERT INTO users (name, email, password, role, is_verified, google_id, profile_image) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [name, email, `google_${googleId}`, 'user', true, googleId, profileImage]
+    );
+    const [newUser] = await db.query('SELECT * FROM users WHERE id = ?', [result.insertId]);
+    return newUser[0];
+  }
+
+  await db.query(
+    'UPDATE users SET google_id = ?, is_verified = true, profile_image = ? WHERE email = ?',
+    [googleId, profileImage, email]
+  );
+
+  return { ...users[0], google_id: googleId, is_verified: true, profile_image: profileImage };
+};
+
+const verifyGoogleIdToken = async (idToken) => {
+  const allowedAudiences = getAllowedGoogleAudiences();
+  const ticket = await googleClient.verifyIdToken({
+    idToken,
+    audience: allowedAudiences.length > 0 ? allowedAudiences : undefined
+  });
+
+  return ticket.getPayload();
+};
 
 // 1. REGISTER: Create unverified user & Send OTP
 exports.register = async (req, res, next) => {
@@ -145,11 +246,7 @@ exports.verifyLoginOtp = async (req, res, next) => {
     // Clear OTP from users table immediately
     await db.query('UPDATE users SET otp = NULL, otp_expiry = NULL WHERE id = ?', [user.id]);
     
-    const token = jwt.sign(
-      { id: user.id, role: user.role }, 
-      process.env.JWT_SECRET || 'super_secret_jwt_key_123', 
-      { expiresIn: '7d' }
-    );
+    const token = createToken(user);
     
     res.json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role } });
   } catch (err) {
@@ -163,53 +260,89 @@ exports.googleCallback = async (req, res) => {
         const user = req.user;
         const platform = req.query.state || 'web';
         
-        const token = jwt.sign(
-          { id: user.id, role: user.role }, 
-          process.env.JWT_SECRET || 'super_secret_jwt_key_123', 
-          { expiresIn: '7d' }
-        );
+        const token = createToken(user);
         
-        const userData = encodeURIComponent(JSON.stringify({
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            role: user.role,
-            profile_image: user.profile_image
-        }));
+        const userData = encodeURIComponent(JSON.stringify(toAuthUser(user)));
 
-        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:8081';
+        const adminUrl = process.env.ADMIN_FRONTEND_URL || process.env.ADMIN_PANEL_URL || process.env.FRONTEND_URL || 'http://localhost:3000';
         let redirectUrl;
 
-        // If the platform looks like an Expo or custom URL scheme, use it as the base redirect
-        if (platform.includes('://')) {
-            const separator = platform.includes('?') ? '&' : '?';
-            redirectUrl = `${platform}${separator}token=${token}&user=${userData}`;
-        } else if (platform === 'mobile' || platform === 'android' || platform === 'ios') {
-            // Fallback for simple 'mobile' state
-            redirectUrl = `tirthakshetra://auth/success?token=${token}&user=${userData}`;
+        // Role-based routing
+        if (STAFF_ROLES.has(user.role)) {
+            // Staff ALWAYS goes to the Admin Panel
+            const staffBaseUrl = /^https?:\/\//.test(platform)
+                ? normalizeSuccessRedirect(platform)
+                : `${adminUrl.replace(/\/$/, '')}/auth/success`;
+            redirectUrl = appendAuthParams(staffBaseUrl, token, userData);
         } else {
-            // Default to web
-            redirectUrl = `${frontendUrl}/auth/success?token=${token}&user=${userData}`;
+            // Normal users ALWAYS go to the User App
+            redirectUrl = appendAuthParams(normalizeSuccessRedirect(platform), token, userData);
         }
         
         res.redirect(redirectUrl);
     } catch (err) {
         console.error('Google Callback Error:', err);
         const platform = req.query.state || 'web';
-        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:8081';
-        let baseUrl;
-        
-        if (platform.includes('://')) {
-            baseUrl = platform;
-        } else if (platform === 'mobile' || platform === 'android' || platform === 'ios') {
-            baseUrl = 'tirthakshetra://login';
-        } else {
-            baseUrl = `${frontendUrl}/login`;
-        }
+        const baseUrl = normalizeFailureRedirect(platform);
         
         const separator = baseUrl.includes('?') ? '&' : '?';
         res.redirect(`${baseUrl}${separator}error=google_failed`);
     }
+};
+
+exports.googleMobileLogin = async (req, res, next) => {
+  try {
+    const { idToken } = req.body;
+
+    if (!idToken) {
+      return res.status(400).json({ success: false, error: 'Google id token is required' });
+    }
+
+    let payload;
+    try {
+      payload = await verifyGoogleIdToken(idToken);
+    } catch (error) {
+      console.error('Google token verification failed:', error.message);
+      return res.status(401).json({ success: false, error: 'Invalid Google identity token' });
+    }
+
+    if (!payload.email || payload.email_verified !== true) {
+      return res.status(401).json({ success: false, error: 'Google email is not verified' });
+    }
+
+    const user = await findOrCreateGoogleUser({
+      googleId: payload.sub,
+      email: payload.email,
+      name: payload.name || payload.email.split('@')[0],
+      profileImage: payload.picture || null
+    });
+
+    if (STAFF_ROLES.has(user.role)) {
+      return res.status(403).json({ success: false, error: 'Please use the admin panel to sign in with this account' });
+    }
+
+    const token = createToken(user);
+    res.json({ success: true, token, user: toAuthUser(user) });
+  } catch (err) {
+    console.error('Google Mobile Login Error:', err.response?.data || err);
+    next(err);
+  }
+};
+
+exports.googleMobileConfig = async (req, res) => {
+  const clientId = getMobileGoogleClientId();
+  const expoProxyUrl = process.env.EXPO_AUTH_PROXY_URL || process.env.GOOGLE_EXPO_PROXY_URL || null;
+
+  if (!clientId) {
+    return res.status(503).json({ error: 'Google mobile OAuth client is not configured' });
+  }
+
+  res.json({
+    clientId,
+    expoProxyUrl,
+    requiredRedirectUri: expoProxyUrl || 'https://auth.expo.io/@tirthakshetra/mobile',
+    scopes: ['openid', 'profile', 'email']
+  });
 };
 
 exports.getMe = async (req, res, next) => {

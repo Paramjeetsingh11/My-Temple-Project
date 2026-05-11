@@ -2,6 +2,7 @@
   "expo": {
     "name": "mobile",
     "slug": "mobile",
+    "owner": "tirthakshetra",
     "scheme": "tirthakshetra",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -19,9 +20,11 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.tirthakshetra.mobile"
     },
     "android": {
+      "package": "com.tirthakshetra.mobile",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
@@ -30,6 +33,13 @@
     },
     "plugins": [
       "expo-web-browser"
-    ]
+    ],
+    "extra": {
+      "authSessionProxyFullName": "@tirthakshetra/mobile",
+      "authSessionProxyUrl": "https://auth.expo.io/@tirthakshetra/mobile",
+      "eas": {
+        "projectId": "8f3bb9d2-04fe-4d25-82dc-75c21c2c19f6"
+      }
+    }
   }
 }

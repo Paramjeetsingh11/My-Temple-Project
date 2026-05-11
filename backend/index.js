@@ -15,6 +15,7 @@ const userRoutes = require('./routes/users');
 const notificationRoutes = require('./routes/notifications');
 const aartiRoutes = require('./routes/aarti');
 const eventRoutes = require('./routes/events');
+const { verifyEmailService } = require('./utils/emailService');
 
 
 const helmet = require('helmet');
@@ -96,4 +97,5 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`Server running on port ${PORT} (bound to 0.0.0.0)`);
+  verifyEmailService();
 });

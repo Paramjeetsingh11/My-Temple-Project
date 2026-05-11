@@ -1,30 +1,47 @@
-require("dotenv").config();
+const path = require('path');
 
-console.log("EMAIL USER:", process.env.EMAIL_USER);
-console.log("EMAIL PASS EXISTS:", !!process.env.EMAIL_PASS);
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
-const nodemailer = require("nodemailer");
+const nodemailer = require('nodemailer');
 
+const DEFAULT_TIMEOUT = 20000;
+const RETRYABLE_CODES = new Set(['ECONNECTION', 'ETIMEDOUT', 'ESOCKET', 'ECONNRESET']);
 
-// Create transporter with Gmail SMTP
-const transporter = nodemailer.createTransport({
-  host: "smtp.gmail.com",
-  port: 587,
-  secure: false, // true for 465, false for other ports
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS // Gmail App Password
-  }
-});
+let transporter;
 
-// Verify connection configuration
-transporter.verify(function (error, success) {
-  if (error) {
-    console.log("❌ Email Service Error:", error);
-  } else {
-    console.log("✅ Email Server is ready to take our messages");
-  }
-});
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const isEmailConfigured = () => Boolean(process.env.EMAIL_USER && process.env.EMAIL_PASS);
+
+const getTransporter = () => {
+  if (transporter) return transporter;
+
+  const port = Number(process.env.SMTP_PORT || 465);
+  const secure = process.env.SMTP_SECURE
+    ? process.env.SMTP_SECURE === 'true'
+    : port === 465;
+
+  transporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST || 'smtp.gmail.com',
+    port,
+    secure,
+    requireTLS: !secure,
+    auth: {
+      user: process.env.EMAIL_USER,
+      pass: process.env.EMAIL_PASS
+    },
+    connectionTimeout: Number(process.env.SMTP_CONNECTION_TIMEOUT || DEFAULT_TIMEOUT),
+    greetingTimeout: Number(process.env.SMTP_GREETING_TIMEOUT || DEFAULT_TIMEOUT),
+    socketTimeout: Number(process.env.SMTP_SOCKET_TIMEOUT || DEFAULT_TIMEOUT),
+    tls: {
+      minVersion: 'TLSv1.2',
+      servername: process.env.SMTP_HOST || 'smtp.gmail.com',
+      rejectUnauthorized: process.env.SMTP_REJECT_UNAUTHORIZED !== 'false'
+    }
+  });
+
+  return transporter;
+};
 
 const getTemplate = (otp, purpose) => {
   const isLogin = purpose === 'login';
@@ -51,32 +68,71 @@ const getTemplate = (otp, purpose) => {
           </p>
         </div>
         <div style="background: #f1f1f1; padding: 20px; text-align: center; color: #999; font-size: 12px;">
-          © 2026 Tirtha Kshetra Digital Platform. All rights reserved.
+          &copy; 2026 Tirtha Kshetra Digital Platform. All rights reserved.
         </div>
       </div>
     </div>
   `;
 };
 
-/**
- * Send OTP Code to User Email
- * @param {string} email - Recipient email
- * @param {string} otp - 6-digit code
- * @param {string} purpose - 'register' or 'login'
- */
-async function sendOTP(email, otp, purpose = 'register') {
+const sendMailWithRetry = async (message, attempts = Number(process.env.SMTP_RETRY_ATTEMPTS || 3)) => {
+  let lastError;
+
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      return await getTransporter().sendMail(message);
+    } catch (error) {
+      lastError = error;
+      const retryable = RETRYABLE_CODES.has(error.code);
+
+      if (!retryable || attempt === attempts) break;
+
+      transporter = null;
+      await sleep(500 * attempt);
+    }
+  }
+
+  throw lastError;
+};
+
+async function verifyEmailService() {
+  if (!isEmailConfigured()) {
+    console.warn('Email service not configured. OTP values will be logged in development.');
+    return false;
+  }
+
   try {
-    await transporter.sendMail({
+    await getTransporter().verify();
+    console.log('Email service ready');
+    return true;
+  } catch (error) {
+    console.error('Email service verification failed:', error.code || error.message);
+    transporter = null;
+    return false;
+  }
+}
+
+async function sendOTP(email, otp, purpose = 'register') {
+  if (!isEmailConfigured()) {
+    console.log(`[DEV OTP] ${purpose} OTP for ${email}: ${otp}`);
+    return { delivered: false, devMode: true };
+  }
+
+  try {
+    await sendMailWithRetry({
       from: `"Tirtha Kshetra" <${process.env.EMAIL_USER}>`,
       to: email,
       subject: `${otp} is your Tirtha Kshetra ${purpose === 'login' ? 'Login' : 'Verification'} Code`,
       html: getTemplate(otp, purpose)
     });
-    console.log(`✅ ${purpose.toUpperCase()} OTP Email sent to ${email}`);
+
+    console.log(`${purpose.toUpperCase()} OTP email sent to ${email}`);
+    return { delivered: true };
   } catch (error) {
-    console.error(`❌ Email Send Failed for ${email}:`, error.message);
-    console.log(`[DEV MODE] Your OTP for ${purpose} is: ${otp}`);
+    console.error(`Email send failed for ${email}:`, error.code || error.message);
+    console.log(`[DEV OTP] ${purpose} OTP for ${email}: ${otp}`);
+    return { delivered: false, error: error.code || error.message };
   }
 }
 
-module.exports = { sendOTP };
+module.exports = { sendOTP, verifyEmailService };

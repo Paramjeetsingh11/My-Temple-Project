@@ -4,10 +4,11 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import RootNavigator from './src/navigation/RootNavigator';
 import { StatusBar } from 'expo-status-bar';
+import * as ExpoLinking from 'expo-linking';
 import './src/styles/tailwind-web.css';
 
 const linking = {
-  prefixes: ['http://localhost:8081', 'http://192.168.56.1:8081', 'tirthakshetra://'],
+  prefixes: [ExpoLinking.createURL('/'), 'tirthakshetra://'],
   config: {
     screens: {
       Splash: '',

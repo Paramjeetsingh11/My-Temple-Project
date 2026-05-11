@@ -13,9 +13,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const token = localStorage.getItem('token');
     const userStr = localStorage.getItem('user');
-    const isLoginPage = pathname === '/login';
+    const isPublicPage = pathname === '/login' || pathname.startsWith('/auth/');
+    const markAuthChecked = () => setTimeout(() => setIsAuthChecked(true), 0);
 
-    if (!token && !isLoginPage) {
+    if (!token && !isPublicPage) {
       router.push('/login');
     } else if (token) {
       const user = userStr ? JSON.parse(userStr) : null;
@@ -24,23 +25,24 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       if (user && user.role === 'user') {
         localStorage.removeItem('token');
         localStorage.removeItem('user');
-        router.push('/login?error=unauthorized');
-      } else if (isLoginPage) {
+        
+        window.location.href = 'tirthakshetra://';
+        router.replace('/auth/success?redirect=user_app');
+      } else if (pathname === '/login') {
         router.push('/');
       } else {
-        setIsAuthChecked(true);
+        markAuthChecked();
       }
     } else {
-      setIsAuthChecked(true);
+      markAuthChecked();
     }
   }, [pathname, router]);
 
-
-  if (!isAuthChecked && pathname !== '/login') {
+  if (!isAuthChecked && !pathname.startsWith('/auth/') && pathname !== '/login') {
     return <div className="h-screen w-screen flex items-center justify-center bg-gray-50">Loading...</div>;
   }
 
-  if (pathname === '/login') {
+  if (pathname === '/login' || pathname.startsWith('/auth/')) {
     return <>{children}</>;
   }
 
@@ -56,4 +58,3 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     </div>
   );
 }
-

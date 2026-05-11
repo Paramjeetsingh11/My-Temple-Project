@@ -2,24 +2,7 @@ import axios from 'axios';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { Platform } from 'react-native';
-
-import Constants from 'expo-constants';
-
-const getApiUrl = () => {
-  if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL;
-  if (Platform.OS === 'web') return 'http://localhost:5000/api';
-  
-  // Dynamically get the LAN IP from Expo in development
-  const debuggerHost = Constants.expoConfig?.hostUri;
-  if (debuggerHost) {
-    const lanIp = debuggerHost.split(':')[0];
-    return `http://${lanIp}:5000/api`;
-  }
-  
-  // Fallback to the known Wi-Fi IP
-  return 'http://192.168.1.2:5000/api';
-};
+import { getApiUrl } from '../config';
 
 const API_URL = getApiUrl();
 
@@ -55,4 +38,3 @@ apiClient.interceptors.response.use(
 );
 
 export default apiClient;
-
