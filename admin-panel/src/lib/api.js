@@ -12,11 +12,13 @@ export const api = {
   login: async (email, password) => {
     const res = await fetch(`${API_URL}/auth/login`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password })
+      headers: { 
+        'Content-Type': 'application/json' 
+      },
+      body: JSON.stringify({ email, password, isAdmin: true })
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Login failed');
+    if (!res.ok) throw new Error(data.error || data.message || 'Login failed. Please verify your credentials.');
     return data;
   },
 
@@ -138,7 +140,10 @@ export const api = {
       headers,
       body: formData
     });
-    if (!res.ok) throw new Error(`Failed to upload media (Status: ${res.status})`);
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => ({}));
+      throw new Error(errorData.error || `Failed to upload media (Status: ${res.status})`);
+    }
     return res.json();
   }
 

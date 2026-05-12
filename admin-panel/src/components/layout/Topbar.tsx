@@ -17,9 +17,11 @@ export function Topbar() {
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    router.push('/login');
+    localStorage.clear();
+    sessionStorage.clear();
+    toast.success('Logged out successfully');
+    // Hard redirect to clear any state
+    window.location.href = '/login';
   };
 
   return (

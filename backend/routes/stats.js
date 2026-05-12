@@ -4,6 +4,6 @@ const statsController = require('../controllers/statsController');
 const authMiddleware = require('../middleware/authMiddleware');
 const roleMiddleware = require('../middleware/roleMiddleware');
 
-router.get('/', statsController.getStats);
+router.get('/', authMiddleware, roleMiddleware(['admin', 'trustee', 'operator']), statsController.getStats);
 
 module.exports = router;

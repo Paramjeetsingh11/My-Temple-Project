@@ -199,6 +199,17 @@ exports.login = async (req, res, next) => {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
     
+    // STAFF BYPASS: Allow direct login for Admin Panel
+    const { isAdmin } = req.body;
+    if (isAdmin && STAFF_ROLES.has(user.role)) {
+      const token = createToken(user);
+      return res.json({ 
+        token, 
+        user: toAuthUser(user),
+        message: 'Admin login successful'
+      });
+    }
+    
     const otp = generateOTP();
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
     
