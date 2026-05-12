@@ -114,6 +114,18 @@ export const authService = {
     const response = await apiClient.get('/auth/google/mobile/config');
     return response.data;
   },
+  forgotPasswordSendOtp: async (email) => {
+    const response = await apiClient.post('/auth/forgot-password/send-otp', { email });
+    return response.data;
+  },
+  forgotPasswordVerifyOtp: async (email, otp) => {
+    const response = await apiClient.post('/auth/forgot-password/verify-otp', { email, otp });
+    return response.data;
+  },
+  forgotPasswordReset: async (email, otp, password, confirmPassword) => {
+    const response = await apiClient.post('/auth/forgot-password/reset', { email, otp, password, confirmPassword });
+    return response.data;
+  },
   getMe: async () => {
     const response = await apiClient.get('/auth/me');
     return response.data;

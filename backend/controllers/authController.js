@@ -3,7 +3,7 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const { OAuth2Client } = require('google-auth-library');
 const { db } = require('../config/db');
-const { sendOTP } = require('../utils/emailService');
+const { sendOTP, sendPasswordResetOTP } = require('../utils/emailService');
 
 const generateOTP = () => Math.floor(100000 + Math.random() * 900000).toString();
 const STAFF_ROLES = new Set(['admin', 'trustee', 'operator']);
@@ -382,3 +382,170 @@ exports.resendOtp = async (req, res, next) => {
     next(err);
   }
 };
+
+// =============================================
+// FORGOT PASSWORD: Send OTP
+// =============================================
+exports.forgotPasswordSendOtp = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({ error: 'Email is required' });
+    }
+
+    // Check if user exists
+    const [users] = await db.query('SELECT * FROM users WHERE email = ?', [email]);
+    if (users.length === 0) {
+      // Don't reveal whether email exists - return generic success
+      return res.json({ success: true, message: 'If this email exists, an OTP has been sent.' });
+    }
+
+    const user = users[0];
+
+    // Don't allow reset for Google-only accounts (no real password)
+    if (user.password && user.password.startsWith('google_') && !user.google_id) {
+      return res.status(400).json({ error: 'This account uses Google login. Please sign in with Google.' });
+    }
+
+    // Generate 6-digit OTP
+    const otp = generateOTP();
+    const otpHash = await bcrypt.hash(otp, 10);
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+
+    // Save hashed OTP to users table
+    await db.query(
+      'UPDATE users SET reset_password_otp = ?, reset_password_otp_expiry = ?, reset_password_verified = FALSE WHERE id = ?',
+      [otpHash, expiresAt, user.id]
+    );
+
+    // Also save to otps table for consistency
+    await db.query('DELETE FROM otps WHERE email = ? AND purpose = "reset_password"', [email]);
+    await db.query(
+      'INSERT INTO otps (email, otp, purpose, expires_at) VALUES (?, ?, ?, ?)',
+      [email, otpHash, 'reset_password', expiresAt]
+    );
+
+    // Send email with PLAIN OTP (not hashed)
+    await sendPasswordResetOTP(email, otp);
+
+    res.json({ success: true, message: 'OTP sent successfully to your email.' });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// =============================================
+// FORGOT PASSWORD: Verify OTP ONLY
+// =============================================
+exports.forgotPasswordVerifyOtp = async (req, res, next) => {
+  try {
+    const { email, otp } = req.body;
+
+    if (!email || !otp) {
+      return res.status(400).json({ error: 'Email and OTP are required' });
+    }
+
+    // Find user
+    const [users] = await db.query('SELECT * FROM users WHERE email = ?', [email]);
+    if (users.length === 0) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const user = users[0];
+
+    // Check if reset OTP exists
+    if (!user.reset_password_otp) {
+      return res.status(400).json({ error: 'No password reset was requested.' });
+    }
+
+    // Check OTP expiry
+    if (!user.reset_password_otp_expiry || new Date(user.reset_password_otp_expiry) < new Date()) {
+      return res.status(400).json({ error: 'OTP has expired.' });
+    }
+
+    // Verify OTP
+    const isOtpValid = await bcrypt.compare(otp, user.reset_password_otp);
+    if (!isOtpValid) {
+      return res.status(400).json({ error: 'Invalid OTP.' });
+    }
+
+    // Mark as verified but DON'T reset password yet
+    await db.query('UPDATE users SET reset_password_verified = TRUE WHERE id = ?', [user.id]);
+
+    res.json({ success: true, message: 'OTP verified successfully.' });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// =============================================
+// FORGOT PASSWORD: Reset Password
+// =============================================
+exports.forgotPasswordReset = async (req, res, next) => {
+  try {
+    const { email, otp, password, confirmPassword } = req.body;
+
+    // Validate inputs
+    if (!email || !otp || !password || !confirmPassword) {
+      return res.status(400).json({ error: 'All fields are required' });
+    }
+
+    if (password !== confirmPassword) {
+      return res.status(400).json({ error: 'Passwords do not match' });
+    }
+
+    if (password.length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters long' });
+    }
+
+    // Find user
+    const [users] = await db.query('SELECT * FROM users WHERE email = ?', [email]);
+    if (users.length === 0) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const user = users[0];
+
+    // Check if reset OTP exists
+    if (!user.reset_password_otp) {
+      return res.status(400).json({ error: 'No password reset was requested. Please request a new OTP.' });
+    }
+
+    // Check OTP expiry
+    if (!user.reset_password_otp_expiry || new Date(user.reset_password_otp_expiry) < new Date()) {
+      // Clear expired OTP
+      await db.query('UPDATE users SET reset_password_otp = NULL, reset_password_otp_expiry = NULL WHERE id = ?', [user.id]);
+      await db.query('DELETE FROM otps WHERE email = ? AND purpose = "reset_password"', [email]);
+      return res.status(400).json({ error: 'OTP has expired. Please request a new one.' });
+    }
+
+    // Verify OTP (compare plain input against hashed stored value)
+    const isOtpValid = await bcrypt.compare(otp, user.reset_password_otp);
+    if (!isOtpValid) {
+      return res.status(400).json({ error: 'Invalid OTP.' });
+    }
+
+    // Ensure OTP was verified through the separate step
+    if (!user.reset_password_verified) {
+      return res.status(403).json({ error: 'Please verify your OTP first.' });
+    }
+
+    // Hash new password
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // Update password and clear reset OTP + verification flag (single-use)
+    await db.query(
+      'UPDATE users SET password = ?, reset_password_otp = NULL, reset_password_otp_expiry = NULL, reset_password_verified = FALSE WHERE id = ?',
+      [hashedPassword, user.id]
+    );
+
+    // Clean up otps table
+    await db.query('DELETE FROM otps WHERE email = ? AND purpose = "reset_password"', [email]);
+
+    res.json({ success: true, message: 'Password reset successful. You can now login with your new password.' });
+  } catch (err) {
+    next(err);
+  }
+};
+

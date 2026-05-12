@@ -48,6 +48,11 @@ router.get('/google/callback',
   authController.googleCallback
 );
 
+// Forgot Password Routes
+router.post('/forgot-password/send-otp', authController.forgotPasswordSendOtp);
+router.post('/forgot-password/verify-otp', authController.forgotPasswordVerifyOtp);
+router.post('/forgot-password/reset', authController.forgotPasswordReset);
+
 router.get('/me', authMiddleware, authController.getMe);
 
 

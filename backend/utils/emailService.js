@@ -135,4 +135,60 @@ async function sendOTP(email, otp, purpose = 'register') {
   }
 }
 
-module.exports = { sendOTP, verifyEmailService };
+async function sendPasswordResetOTP(email, otp) {
+  const html = `
+    <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 40px; color: #333; background-color: #f9f9f9;">
+      <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
+        <div style="background: linear-gradient(135deg, #FF7A00 0%, #FF9E44 100%); padding: 30px; text-align: center;">
+          <h1 style="color: white; margin: 0; font-size: 28px; letter-spacing: 1px;">Tirtha Kshetra</h1>
+          <p style="color: rgba(255,255,255,0.85); margin: 8px 0 0; font-size: 14px;">Password Reset Request</p>
+        </div>
+        <div style="padding: 40px; text-align: center;">
+          <h2 style="color: #333; margin-bottom: 10px;">Reset Your Password</h2>
+          <p style="color: #666; font-size: 16px; line-height: 1.5;">
+            We received a request to reset your password. Use the following 6-digit OTP to proceed.
+          </p>
+          <div style="margin: 30px 0; font-size: 42px; font-weight: bold; color: #FF7A00; background: #FFF7ED; padding: 20px; border-radius: 12px; letter-spacing: 10px; border: 2px dashed #FFD6AD;">
+            ${otp}
+          </div>
+          <p style="color: #E53E3E; font-size: 14px; font-weight: bold; margin: 10px 0;">
+            ⏰ This code expires in <strong>10 minutes</strong>.
+          </p>
+          <div style="background: #FFF7ED; border-left: 4px solid #FF7A00; padding: 12px 16px; border-radius: 8px; text-align: left; margin-top: 20px;">
+            <p style="color: #333; font-size: 13px; margin: 0; font-weight: bold;">🔒 Security Note</p>
+            <p style="color: #666; font-size: 13px; margin: 6px 0 0; line-height: 1.5;">
+              If you did not request a password reset, please ignore this email. Your account remains secure.
+              Never share this OTP with anyone.
+            </p>
+          </div>
+        </div>
+        <div style="background: #f1f1f1; padding: 20px; text-align: center; color: #999; font-size: 12px;">
+          &copy; 2026 Tirtha Kshetra Digital Platform. All rights reserved.
+        </div>
+      </div>
+    </div>
+  `;
+
+  if (!isEmailConfigured()) {
+    console.log(`[DEV OTP] Password Reset OTP for ${email}: ${otp}`);
+    return { delivered: false, devMode: true };
+  }
+
+  try {
+    await sendMailWithRetry({
+      from: `"Tirtha Kshetra" <${process.env.EMAIL_USER}>`,
+      to: email,
+      subject: 'Tirtha Kshetra Password Reset OTP',
+      html
+    });
+
+    console.log(`PASSWORD_RESET OTP email sent to ${email}`);
+    return { delivered: true };
+  } catch (error) {
+    console.error(`Password reset email send failed for ${email}:`, error.code || error.message);
+    console.log(`[DEV OTP] Password Reset OTP for ${email}: ${otp}`);
+    return { delivered: false, error: error.code || error.message };
+  }
+}
+
+module.exports = { sendOTP, sendPasswordResetOTP, verifyEmailService };

@@ -288,7 +288,7 @@ const LoginScreen = ({ navigation }) => {
                         </View>
                       </View>
 
-                      <View className="mb-8">
+                      <View className="mb-4">
                         <Text className="text-gray-500 font-bold mb-2 ml-1 text-xs uppercase tracking-widest">Password</Text>
                         <View className="flex-row items-center bg-gray-50 rounded-2xl px-4 border border-gray-100">
                           <Lock size={18} color={COLORS.gray} />
@@ -300,6 +300,12 @@ const LoginScreen = ({ navigation }) => {
                             className="flex-1 p-4 text-dark font-medium" 
                           />
                         </View>
+                        <TouchableOpacity 
+                          className="items-end mt-2 mr-1"
+                          onPress={() => navigation.navigate('ForgotPassword')}
+                        >
+                          <Text className="text-primary font-bold text-xs">Forgot Password?</Text>
+                        </TouchableOpacity>
                       </View>
 
                       <AnimatedButton 
