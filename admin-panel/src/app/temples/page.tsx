@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Plus, Search, Download, Upload, Image as ImageIcon, Clock, Calendar } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { ImageWithFallback } from '@/components/ui/ImageWithFallback';
 
 export default function TemplesPage() {
   const [temples, setTemples] = useState<any[]>([]);
@@ -230,13 +231,11 @@ export default function TemplesPage() {
                   filteredTemples.map((temple) => (
                     <TableRow key={temple.id}>
                       <TableCell>
-                        {temple.image ? (
-                          <img src={temple.image} alt={temple.name} className="w-12 h-12 object-cover rounded-md border" />
-                        ) : (
-                          <div className="w-12 h-12 bg-gray-100 rounded-md flex items-center justify-center border">
-                            <ImageIcon className="w-6 h-6 text-gray-400" />
-                          </div>
-                        )}
+                        <ImageWithFallback 
+                          src={temple.image} 
+                          alt={temple.name} 
+                          className="w-12 h-12 object-cover rounded-md border" 
+                        />
                       </TableCell>
                       <TableCell className="font-medium">{temple.name}</TableCell>
                       <TableCell>{temple.location}</TableCell>

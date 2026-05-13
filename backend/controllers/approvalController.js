@@ -32,15 +32,28 @@ exports.createApproval = async (req, res, next) => {
 exports.approve = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const [approval] = await db.query('SELECT submitted_by FROM approvals WHERE id = ?', [id]);
+    const [approval] = await db.query('SELECT status, submitted_by FROM approvals WHERE id = ?', [id]);
     
-    await db.query('UPDATE approvals SET status = ? WHERE id = ?', ['approved', id]);
+    if (approval.length === 0) return res.status(404).json({ error: 'Approval request not found' });
+
+    let nextStatus = 'admin_approved';
     
-    if (approval.length > 0) {
-        await createNotification(approval[0].submitted_by, `Your update request #${id} has been approved.`, 'approval');
+    // Workflow: Trustee approves first (if submitted by operator), then Admin
+    if (req.user.role === 'trustee') {
+      nextStatus = 'trustee_approved';
+    } else if (req.user.role === 'admin') {
+      nextStatus = 'admin_approved';
     }
 
-    res.json({ success: true, status: 'approved' });
+    await db.query('UPDATE approvals SET status = ? WHERE id = ?', [nextStatus, id]);
+    
+    await createNotification(
+      approval[0].submitted_by, 
+      `Your update request #${id} has been ${nextStatus.replace('_', ' ')}.`, 
+      'approval'
+    );
+
+    res.json({ success: true, status: nextStatus });
   } catch (err) {
     next(err);
   }
@@ -51,11 +64,15 @@ exports.reject = async (req, res, next) => {
     const { id } = req.params;
     const [approval] = await db.query('SELECT submitted_by FROM approvals WHERE id = ?', [id]);
 
+    if (approval.length === 0) return res.status(404).json({ error: 'Approval request not found' });
+
     await db.query('UPDATE approvals SET status = ? WHERE id = ?', ['rejected', id]);
 
-    if (approval.length > 0) {
-        await createNotification(approval[0].submitted_by, `Your update request #${id} has been rejected.`, 'approval');
-    }
+    await createNotification(
+      approval[0].submitted_by, 
+      `Your update request #${id} has been rejected by ${req.user.role}.`, 
+      'approval'
+    );
 
     res.json({ success: true, status: 'rejected' });
   } catch (err) {

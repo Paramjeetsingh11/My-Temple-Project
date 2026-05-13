@@ -1,10 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const aartiController = require('../controllers/aartiController');
-const authMiddleware = require('../middleware/authMiddleware');
-const roleMiddleware = require('../middleware/roleMiddleware');
+const { verifyToken } = require('../middleware/roleMiddleware');
+const authorizeRoles = require('../middleware/authorizeRoles');
 
 router.get('/:templeId', aartiController.getAartiByTemple);
-router.post('/', authMiddleware, roleMiddleware(['admin', 'operator']), aartiController.addAarti);
+router.post('/', verifyToken, authorizeRoles('SUPER_ADMIN', 'TRUSTEE', 'OPERATOR'), aartiController.addAarti);
 
 module.exports = router;

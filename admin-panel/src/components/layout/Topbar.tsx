@@ -2,26 +2,29 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { Bell, Search, User, LogOut } from 'lucide-react';
+import { toast } from 'react-hot-toast';
+import { clearStoredSession, getStoredUser, type StoredUser } from '@/lib/auth-storage';
 
 export function Topbar() {
-  const [user, setUser] = useState<any>(null);
-  const router = useRouter();
+  const [user, setUser] = useState<StoredUser | null>(null);
 
   useEffect(() => {
-    const storedUser = localStorage.getItem('user');
-    if (storedUser) {
-      setUser(JSON.parse(storedUser));
-    }
+    setUser(getStoredUser());
   }, []);
 
   const handleLogout = () => {
-    localStorage.clear();
-    sessionStorage.clear();
-    toast.success('Logged out successfully');
-    // Hard redirect to clear any state
-    window.location.href = '/login';
+    try {
+      clearStoredSession();
+      localStorage.clear();
+      sessionStorage.clear();
+      toast.success('Logged out successfully');
+      // Use window.location for a full reload to clear all states
+      window.location.href = '/login';
+    } catch (error) {
+      console.error('Logout error:', error);
+      window.location.href = '/login';
+    }
   };
 
   return (
@@ -64,4 +67,3 @@ export function Topbar() {
     </header>
   );
 }
-

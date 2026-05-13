@@ -1,10 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const eventController = require('../controllers/eventController');
-const authMiddleware = require('../middleware/authMiddleware');
-const roleMiddleware = require('../middleware/roleMiddleware');
+const { verifyToken } = require('../middleware/roleMiddleware');
+const authorizeRoles = require('../middleware/authorizeRoles');
 
 router.get('/:templeId', eventController.getEventsByTemple);
-router.post('/', authMiddleware, roleMiddleware(['admin', 'operator']), eventController.addEvent);
+router.post('/', verifyToken, authorizeRoles('SUPER_ADMIN', 'TRUSTEE', 'OPERATOR'), eventController.addEvent);
 
 module.exports = router;

@@ -1,150 +1,154 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
 
-export const getHeaders = () => {
+/**
+ * Standardized fetch wrapper that handles:
+ * 1. Authorization headers
+ * 2. 401 Unauthorized globally
+ * 3. Consistent response handling
+ */
+const fetchWithAuth = async (endpoint, options = {}) => {
+  if (!API_URL) {
+    console.error("[API ERROR] NEXT_PUBLIC_API_URL is undefined!");
+  }
+
   const token = typeof window !== 'undefined' ? localStorage.getItem('token') : '';
-  return {
+  
+  const headers = {
     'Content-Type': 'application/json',
-    ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+    ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+    ...options.headers,
   };
+
+  if (options.body instanceof FormData) {
+    delete headers['Content-Type'];
+  }
+
+  // Ensure leading slash for endpoint
+  const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const url = endpoint.startsWith('http') ? endpoint : `${API_URL}${path}`;
+  
+  if (process.env.NODE_ENV === 'development') {
+    console.log(`[API REQUEST] ${options.method || 'GET'} ${url}`, { hasToken: !!token });
+  }
+
+  try {
+    const res = await fetch(url, { ...options, headers });
+    
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`[API RESPONSE] ${res.status} ${url}`);
+    }
+
+    // Global 401 Handling: Auto-logout and redirect
+    if (res.status === 401) {
+      console.warn('[AUTH] Unauthorized access (401). Clearing session...');
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        // Avoid redirect loop if already on login
+        if (window.location.pathname !== '/login') {
+          window.location.href = '/login';
+        }
+      }
+      throw new Error('Unauthorized');
+    }
+
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok) {
+      const errorMsg = data.error || data.message || `API Error (Status: ${res.status})`;
+      throw new Error(errorMsg);
+    }
+
+    // Standardized Response Handling: Return data.data if it exists, otherwise the whole object
+    return data.success && data.data !== undefined ? data.data : data;
+  } catch (error) {
+    if (error.name === 'TypeError' && error.message === 'Failed to fetch') {
+      console.error(`[API NETWORK ERROR] Could not connect to ${url}. Is the backend running?`);
+      throw new Error('Network error: Unable to connect to the server. Please check if the backend is running.');
+    }
+    
+    console.error(`[API ERROR] ${endpoint}:`, error.message);
+    throw error;
+  }
 };
 
 export const api = {
   login: async (email, password) => {
     const res = await fetch(`${API_URL}/auth/login`, {
       method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json' 
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password, isAdmin: true })
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || data.message || 'Login failed. Please verify your credentials.');
+    if (!res.ok) throw new Error(data.error || data.message || 'Login failed');
     return data;
   },
 
+  getStats: () => fetchWithAuth('/stats'),
+  getTemples: () => fetchWithAuth('/temples'),
+  getApprovals: () => fetchWithAuth('/approvals'),
+  getAarti: (templeId) => fetchWithAuth(`/aarti/${templeId}`),
+  getEvents: (templeId) => fetchWithAuth(`/events/${templeId}`),
   
-  getStats: async () => {
-    const res = await fetch(`${API_URL}/stats`, { headers: getHeaders() });
-    if (!res.ok) throw new Error(`Failed to fetch stats (Status: ${res.status})`);
-    return res.json();
-  },
+  createTemple: (data) => fetchWithAuth('/temples', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
 
-  getTemples: async () => {
-    const res = await fetch(`${API_URL}/temples`, { headers: getHeaders() });
-    if (!res.ok) throw new Error(`Failed to fetch temples (Status: ${res.status})`);
-    return res.json();
-  },
+  updateTemple: (id, data) => fetchWithAuth(`/temples/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  }),
 
-  getApprovals: async () => {
-    const res = await fetch(`${API_URL}/approvals`, { headers: getHeaders() });
-    if (!res.ok) throw new Error(`Failed to fetch approvals (Status: ${res.status})`);
-    return res.json();
-  },
+  approveUpdate: (id) => fetchWithAuth(`/approvals/${id}/approve`, {
+    method: 'POST'
+  }),
 
-  createTemple: async (data) => {
-    const res = await fetch(`${API_URL}/temples`, {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify(data)
-    });
-    if (!res.ok) throw new Error(`Failed to create temple (Status: ${res.status})`);
-    return res.json();
-  },
+  rejectUpdate: (id) => fetchWithAuth(`/approvals/${id}/reject`, {
+    method: 'POST'
+  }),
 
-  updateTemple: async (id, data) => {
-    const res = await fetch(`${API_URL}/temples/${id}`, {
-      method: 'PUT',
-      headers: getHeaders(),
-      body: JSON.stringify(data)
-    });
-    if (!res.ok) throw new Error(`Failed to update temple (Status: ${res.status})`);
-    return res.json();
-  },
+  createApproval: (data) => fetchWithAuth('/approvals', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
 
-  approveUpdate: async (id) => {
-    const res = await fetch(`${API_URL}/approvals/${id}/approve`, {
-      method: 'POST',
-      headers: getHeaders()
-    });
-    if (!res.ok) throw new Error(`Failed to approve (Status: ${res.status})`);
-    return res.json();
-  },
+  getBookings: () => fetchWithAuth('/bookings'),
+  getDonations: () => fetchWithAuth('/donations'),
+  getUsers: () => fetchWithAuth('/users'),
 
-  rejectUpdate: async (id) => {
-    const res = await fetch(`${API_URL}/approvals/${id}/reject`, {
-      method: 'POST',
-      headers: getHeaders()
-    });
-    if (!res.ok) throw new Error(`Failed to reject (Status: ${res.status})`);
-    return res.json();
-  },
+  updateUser: (id, data) => fetchWithAuth(`/users/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  }),
 
-  getBookings: async () => {
-    const res = await fetch(`${API_URL}/bookings`, { headers: getHeaders() });
-    if (!res.ok) throw new Error(`Failed to fetch bookings (Status: ${res.status})`);
-    return res.json();
-  },
+  // Assignments
+  getAssignments: () => fetchWithAuth('/assignments'),
+  createAssignment: (data) => fetchWithAuth('/assignments', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  removeAssignment: (id) => fetchWithAuth(`/assignments/${id}`, {
+    method: 'DELETE'
+  }),
+  getMyAssignments: () => fetchWithAuth('/assignments/my'),
 
-  getDonations: async () => {
-    const res = await fetch(`${API_URL}/donations`, { headers: getHeaders() });
-    if (!res.ok) throw new Error(`Failed to fetch donations (Status: ${res.status})`);
-    return res.json();
-  },
-  
-  getUsers: async () => {
-    const res = await fetch(`${API_URL}/users`, { headers: getHeaders() });
-    if (!res.ok) throw new Error(`Failed to fetch users (Status: ${res.status})`);
-    return res.json();
-  },
+  addAarti: (data) => fetchWithAuth('/aarti', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
 
-  updateUser: async (id, data) => {
-    const res = await fetch(`${API_URL}/users/${id}`, {
-      method: 'PUT',
-      headers: getHeaders(),
-      body: JSON.stringify(data)
-    });
-    if (!res.ok) throw new Error(`Failed to update user (Status: ${res.status})`);
-    return res.json();
-  },
+  addEvent: (data) => fetchWithAuth('/events', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
 
-  addAarti: async (data) => {
-    const res = await fetch(`${API_URL}/aarti`, {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify(data)
-    });
-    if (!res.ok) throw new Error(`Failed to add aarti (Status: ${res.status})`);
-    return res.json();
-  },
-
-  addEvent: async (data) => {
-    const res = await fetch(`${API_URL}/events`, {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify(data)
-    });
-    if (!res.ok) throw new Error(`Failed to add event (Status: ${res.status})`);
-    return res.json();
-  },
-
-  uploadTempleMedia: async (id, file) => {
-
+  uploadTempleMedia: (id, file) => {
     const formData = new FormData();
     formData.append('image', file);
-    
-    const headers = getHeaders();
-    delete headers['Content-Type'];
-
-    const res = await fetch(`${API_URL}/temples/${id}/media`, {
+    return fetchWithAuth(`/temples/${id}/media`, {
       method: 'POST',
-      headers,
       body: formData
     });
-    if (!res.ok) {
-      const errorData = await res.json().catch(() => ({}));
-      throw new Error(errorData.error || `Failed to upload media (Status: ${res.status})`);
-    }
-    return res.json();
   }
-
 };

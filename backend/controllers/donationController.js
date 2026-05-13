@@ -1,29 +1,5 @@
 const { db } = require('../config/db');
 const { createNotification } = require('./notificationController');
-
-exports.getAllDonations = async (req, res, next) => {
-  try {
-    let query = `
-      SELECT d.*, t.name as temple_name, u.name as user_name
-      FROM donations d
-      LEFT JOIN temples t ON d.temple_id = t.id
-      LEFT JOIN users u ON d.user_id = u.id
-    `;
-    let params = [];
-
-    if (req.user.role !== 'admin') {
-      query += ' WHERE d.user_id = ?';
-      params.push(req.user.id);
-    }
-
-    query += ' ORDER BY d.created_at DESC';
-    const [donations] = await db.query(query, params);
-    res.json(donations);
-  } catch (err) {
-    next(err);
-  }
-};
-
 const Razorpay = require('razorpay');
 
 const razorpay = new Razorpay({
@@ -31,36 +7,92 @@ const razorpay = new Razorpay({
   key_secret: process.env.RAZORPAY_KEY_SECRET || 'mock_secret',
 });
 
+exports.getAllDonations = async (req, res, next) => {
+  try {
+    const { role, id: userId } = req.user;
+    
+    let query = `
+      SELECT d.*, t.name as temple_name, u.name as user_name
+      FROM donations d
+      LEFT JOIN temples t ON d.temple_id = t.id
+      LEFT JOIN users u ON d.user_id = u.id
+    `;
+    let params = [];
+    let conditions = [];
+
+    // Role-based filtering
+    if (role === 'trustee' || role === 'operator') {
+      conditions.push('d.temple_id IN (SELECT temple_id FROM temple_assignments WHERE user_id = ?)');
+      params.push(userId);
+    } else if (role === 'user') {
+      conditions.push('d.user_id = ?');
+      params.push(userId);
+    }
+
+    if (conditions.length > 0) {
+      query += ' WHERE ' + conditions.join(' AND ');
+    }
+
+    query += ' ORDER BY d.created_at DESC';
+    const [donations] = await db.query(query, params);
+    
+    res.json({
+      success: true,
+      message: "Donations retrieved successfully",
+      data: donations
+    });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch donations",
+      error: err.message
+    });
+  }
+};
+
 exports.createOrder = async (req, res, next) => {
   try {
     const { amount } = req.body;
     const options = {
-      amount: amount * 100, // amount in the smallest currency unit
+      amount: amount * 100,
       currency: 'INR',
       receipt: `receipt_${Date.now()}`,
     };
     const order = await razorpay.orders.create(options);
-    res.json(order);
+    res.json(order); // Razorpay order object is returned as is for their frontend SDK
   } catch (err) {
-    console.error('Razorpay Error:', err);
-    res.status(500).json({ error: 'Failed to create payment order', details: err.message });
+    res.status(500).json({ 
+      success: false,
+      message: 'Failed to create payment order', 
+      error: err.message 
+    });
   }
 };
 
-
 exports.createDonation = async (req, res, next) => {
   try {
-    const { temple_id, amount, razorpay_order_id } = req.body;
+    const { temple_id, amount } = req.body;
     const [result] = await db.query(
       'INSERT INTO donations (user_id, temple_id, amount, status) VALUES (?, ?, ?, ?)',
       [req.user.id, temple_id, amount, 'success']
     );
 
-    // Trigger notification
-    await createNotification(req.user.id, `Thank you for your donation of ₹${amount}.`, 'donation');
+    try {
+      await createNotification(req.user.id, `Thank you for your donation of ₹${amount}.`, 'donation');
+    } catch (notifErr) {
+      console.warn('[NOTIF ERROR] Failed to send donation notification:', notifErr.message);
+    }
 
-    res.status(201).json({ id: result.insertId, temple_id, amount, status: 'success' });
+    res.status(201).json({ 
+      success: true,
+      message: "Donation recorded successfully",
+      data: { id: result.insertId, temple_id, amount, status: 'success' } 
+    });
   } catch (err) {
-    next(err);
+    res.status(500).json({
+      success: false,
+      message: "Failed to record donation",
+      error: err.message
+    });
   }
 };

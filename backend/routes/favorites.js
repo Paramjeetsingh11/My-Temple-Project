@@ -1,9 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const favoriteController = require('../controllers/favoriteController');
-const authMiddleware = require('../middleware/authMiddleware');
+const { verifyToken } = require('../middleware/roleMiddleware');
 
-router.get('/', authMiddleware, favoriteController.getFavorites);
-router.post('/toggle', authMiddleware, favoriteController.toggleFavorite);
+router.get('/', verifyToken, favoriteController.getFavorites);
+router.post('/toggle', verifyToken, favoriteController.toggleFavorite);
 
 module.exports = router;

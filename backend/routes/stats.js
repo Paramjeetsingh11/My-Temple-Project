@@ -1,9 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const statsController = require('../controllers/statsController');
-const authMiddleware = require('../middleware/authMiddleware');
-const roleMiddleware = require('../middleware/roleMiddleware');
+const { verifyToken } = require('../middleware/roleMiddleware');
+const authorizeRoles = require('../middleware/authorizeRoles');
 
-router.get('/', authMiddleware, roleMiddleware(['admin', 'trustee', 'operator']), statsController.getStats);
+router.get('/', verifyToken, authorizeRoles('SUPER_ADMIN', 'TRUSTEE', 'OPERATOR'), statsController.getStats);
 
 module.exports = router;

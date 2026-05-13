@@ -105,8 +105,10 @@ export default function LoginPage() {
               variant="outline"
               className="w-full h-11 border-gray-300 text-gray-700 hover:bg-gray-50"
               onClick={() => {
-                const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
-                window.location.href = `${API_URL}/auth/google?platform=${encodeURIComponent(`${window.location.origin}/auth/success`)}`;
+                const redirectUri = `${window.location.origin}/auth/success`;
+                // Use standardized API URL from lib/api
+                const GOOGLE_AUTH_URL = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/auth/google?platform=${encodeURIComponent(redirectUri)}`;
+                window.location.href = GOOGLE_AUTH_URL;
               }}
               disabled={loading}
             >

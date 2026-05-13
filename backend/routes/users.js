@@ -1,10 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const userController = require('../controllers/userController');
-const authMiddleware = require('../middleware/authMiddleware');
-const roleMiddleware = require('../middleware/roleMiddleware');
+const { verifyToken } = require('../middleware/roleMiddleware');
+const authorizeRoles = require('../middleware/authorizeRoles');
 
-router.get('/', authMiddleware, roleMiddleware(['admin']), userController.getAllUsers);
-router.put('/:id', authMiddleware, userController.updateUser);
+router.get('/', verifyToken, authorizeRoles('SUPER_ADMIN'), userController.getAllUsers);
+router.put('/:id', verifyToken, userController.updateUser); // updateUser handles its own RBAC for self-updates
 
 module.exports = router;

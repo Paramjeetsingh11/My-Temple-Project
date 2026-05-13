@@ -2,26 +2,69 @@ const { db } = require('../config/db');
 
 exports.getStats = async (req, res, next) => {
   try {
-    const [templesCount] = await db.query('SELECT COUNT(*) as count FROM temples');
-    const [usersCount] = await db.query('SELECT COUNT(*) as count FROM users');
-    const [bookingsCount] = await db.query('SELECT COUNT(*) as count FROM bookings');
-    const [donationsSum] = await db.query('SELECT SUM(amount) as total FROM donations WHERE status = "success"');
+    const { role, id: userId } = req.user;
+    
+    let templeFilter = '';
+    let params = [];
 
-    res.setHeader('X-Debug-Stats', 'true');
+    // Role-based filtering (admin sees all, trustee/operator see assigned)
+    if (role === 'trustee' || role === 'operator') {
+      const [assignments] = await db.query('SELECT temple_id FROM temple_assignments WHERE user_id = ?', [userId]);
+      const templeIds = assignments.map(a => a.temple_id);
+      
+      if (templeIds.length > 0) {
+        templeFilter = `WHERE temple_id IN (${templeIds.join(',')})`;
+      } else {
+        // If no assignments, they see zeroed stats
+        return res.json({ 
+          success: true,
+          message: "Stats retrieved (no assignments)",
+          data: {
+            temples: 0,
+            users: 0,
+            bookings: 0,
+            donations: 0,
+            approvals: 0,
+            chartData: []
+          }
+        });
+      }
+    }
+
+    const [templesCount] = await db.query(role === 'admin' ? 'SELECT COUNT(*) as count FROM temples' : `SELECT COUNT(*) as count FROM temples ${templeFilter.replace('temple_id', 'id')}`);
+    const [usersCount] = await db.query('SELECT COUNT(*) as count FROM users');
+    const [bookingsCount] = await db.query(`SELECT COUNT(*) as count FROM bookings ${templeFilter}`);
+    const [donationsSum] = await db.query(`SELECT SUM(amount) as total FROM donations ${templeFilter} ${templeFilter ? 'AND' : 'WHERE'} status = "success"`);
+    const [approvalsCount] = await db.query(`SELECT COUNT(*) as count FROM approvals ${templeFilter} ${templeFilter ? 'AND' : 'WHERE'} status = "pending"`);
+
+    // Dynamic Chart Data (last 5 months bookings)
+    const [chartRows] = await db.query(`
+      SELECT DATE_FORMAT(date, '%b') as name, COUNT(*) as value 
+      FROM bookings 
+      ${templeFilter}
+      GROUP BY name 
+      ORDER BY MIN(date) DESC 
+      LIMIT 5
+    `);
+
     res.json({
-      temples: templesCount?.[0]?.count || 0,
-      users: usersCount?.[0]?.count || 0,
-      bookings: bookingsCount?.[0]?.count || 0,
-      donations: donationsSum?.[0]?.total || 0,
-      chartData: [
-        { name: 'Jan', value: 400 },
-        { name: 'Feb', value: 300 },
-        { name: 'Mar', value: 200 },
-        { name: 'Apr', value: 278 },
-        { name: 'May', value: 189 },
-      ]
+      success: true,
+      message: "Dashboard stats retrieved successfully",
+      data: {
+        temples: templesCount?.[0]?.count || 0,
+        users: usersCount?.[0]?.count || 0,
+        bookings: bookingsCount?.[0]?.count || 0,
+        donations: donationsSum?.[0]?.total || 0,
+        approvals: approvalsCount?.[0]?.count || 0,
+        chartData: (chartRows || []).reverse()
+      }
     });
   } catch (err) {
-    next(err);
+    console.error(`[STATS ERROR] ${err.message}`);
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch dashboard stats",
+      error: err.message
+    });
   }
 };

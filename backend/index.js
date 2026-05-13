@@ -15,6 +15,7 @@ const userRoutes = require('./routes/users');
 const notificationRoutes = require('./routes/notifications');
 const aartiRoutes = require('./routes/aarti');
 const eventRoutes = require('./routes/events');
+const assignmentRoutes = require('./routes/assignments');
 const { verifyEmailService } = require('./utils/emailService');
 
 
@@ -28,6 +29,19 @@ const app = express();
 
 // Security Hardening
 app.use(helmet());
+
+// Detailed Request Logger
+app.use((req, res, next) => {
+  const start = Date.now();
+  res.on('finish', () => {
+    const duration = Date.now() - start;
+    const userEmail = req.user?.email || 'Guest';
+    const userRole = req.user?.role || 'N/A';
+    console.log(`[API LOG] ${req.method} ${req.originalUrl} | Status: ${res.statusCode} | User: ${userEmail} (${userRole}) | Duration: ${duration}ms`);
+  });
+  next();
+});
+
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 500, // increased for verification
@@ -91,6 +105,7 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/aarti', aartiRoutes);
 app.use('/api/events', eventRoutes);
 app.use('/api/favorites', favoriteRoutes);
+app.use('/api/assignments', assignmentRoutes);
 
 app.get('/', (req, res) => res.send('Tirtha Kshetra API Running'));
 

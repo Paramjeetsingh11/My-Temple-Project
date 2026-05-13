@@ -50,7 +50,7 @@ const normalizeFailureRedirect = (target) => {
 };
 
 const createToken = (user) => jwt.sign(
-  { id: user.id, role: user.role },
+  { id: user.id, email: user.email, role: user.role },
   process.env.JWT_SECRET || 'super_secret_jwt_key_123',
   { expiresIn: '7d' }
 );

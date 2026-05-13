@@ -4,37 +4,72 @@ import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
+import { clearStoredSession, getStoredToken, getStoredUser } from '@/lib/auth-storage';
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = usePathname() || '';
   const [isAuthChecked, setIsAuthChecked] = useState(false);
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
-    const userStr = localStorage.getItem('user');
-    const isPublicPage = pathname === '/login' || pathname.startsWith('/auth/');
-    const markAuthChecked = () => setTimeout(() => setIsAuthChecked(true), 0);
+    try {
+      const token = getStoredToken();
+      const user = getStoredUser();
+      const isPublicPage = pathname === '/login' || pathname.startsWith('/auth/');
+      const markAuthChecked = () => {
+        console.log('[AUTH] Sync complete. Token present:', !!token);
+        setTimeout(() => setIsAuthChecked(true), 100); // Small delay for browser storage stability
+      };
 
-    if (!token && !isPublicPage) {
-      router.push('/login');
-    } else if (token) {
-      const user = userStr ? JSON.parse(userStr) : null;
-      
-      // If user role is just 'user', they shouldn't be in the admin panel
-      if (user && user.role === 'user') {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
+      if (!token && !isPublicPage) {
+        console.log('[AUTH] No token found, redirecting to login');
+        router.push('/login');
+      } else if (token) {
+        // Route protection logic
+        const staffRoles = ['admin', 'trustee', 'operator'];
+        const currentRole = typeof user?.role === 'string' ? user.role : null;
+
+        if (!user || !currentRole || !staffRoles.includes(currentRole)) {
+          console.log('[AUTH] Non-staff user detected, redirecting to app');
+          clearStoredSession();
+          if (user) {
+            window.location.href = 'tirthakshetra://';
+          } else {
+            router.push('/login');
+          }
+          return;
+        }
+
+        // Role-based path restrictions
+        const adminOnlyPaths = ['/users', '/settings', '/assignments'];
+        const trusteeOnlyPaths = ['/approvals', '/bookings', '/donations'];
         
-        window.location.href = 'tirthakshetra://';
-        router.replace('/auth/success?redirect=user_app');
-      } else if (pathname === '/login') {
-        router.push('/');
+        if (currentRole === 'operator' && (adminOnlyPaths.includes(pathname) || trusteeOnlyPaths.includes(pathname))) {
+          console.warn('[AUTH] Operator attempted to access restricted path:', pathname);
+          router.push('/');
+          return;
+        }
+
+        if (currentRole === 'trustee' && adminOnlyPaths.includes(pathname)) {
+          console.warn('[AUTH] Trustee attempted to access restricted path:', pathname);
+          router.push('/');
+          return;
+        }
+
+        if (pathname === '/login') {
+          console.log('[AUTH] Token found on login page, redirecting to home');
+          router.push('/');
+          markAuthChecked();
+        } else {
+          markAuthChecked();
+        }
       } else {
         markAuthChecked();
       }
-    } else {
-      markAuthChecked();
+    } catch (error) {
+      console.error('[AUTH] Layout error:', error);
+      clearStoredSession();
+      setIsAuthChecked(true);
     }
   }, [pathname, router]);
 

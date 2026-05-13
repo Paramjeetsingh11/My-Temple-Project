@@ -26,12 +26,18 @@ apiClient.interceptors.request.use(async (config) => {
 });
 
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    // Standardized Response Handling: Unwrap data.data if it exists
+    if (response.data && response.data.success === true && response.data.data !== undefined) {
+      return { ...response, data: response.data.data };
+    }
+    return response;
+  },
   async (error) => {
     if (error.response && error.response.status === 401) {
+      console.warn('[AUTH] Mobile unauthorized access (401). Clearing session...');
       await AsyncStorage.removeItem('token');
       await AsyncStorage.removeItem('user');
-      // Redirect to login if possible, or let the app state handle it
     }
     return Promise.reject(error);
   }

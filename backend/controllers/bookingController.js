@@ -3,6 +3,8 @@ const { createNotification } = require('./notificationController');
 
 exports.getAllBookings = async (req, res, next) => {
   try {
+    const { role, id: userId } = req.user;
+    
     let query = `
       SELECT b.*, t.name as temple_name, r.type as room_type, r.price, u.name as user_name
       FROM bookings b
@@ -11,17 +13,36 @@ exports.getAllBookings = async (req, res, next) => {
       LEFT JOIN users u ON b.user_id = u.id
     `;
     let params = [];
+    let conditions = [];
 
-    if (req.user.role !== 'admin') {
-      query += ' WHERE b.user_id = ?';
-      params.push(req.user.id);
+    // Role-based filtering
+    if (role === 'trustee' || role === 'operator') {
+      conditions.push('b.temple_id IN (SELECT temple_id FROM temple_assignments WHERE user_id = ?)');
+      params.push(userId);
+    } else if (role === 'user') {
+      conditions.push('b.user_id = ?');
+      params.push(userId);
+    }
+    // 'admin' (SUPER_ADMIN) sees all
+
+    if (conditions.length > 0) {
+      query += ' WHERE ' + conditions.join(' AND ');
     }
 
     query += ' ORDER BY b.date DESC';
     const [bookings] = await db.query(query, params);
-    res.json(bookings);
+    
+    res.json({
+      success: true,
+      message: "Bookings retrieved successfully",
+      data: bookings
+    });
   } catch (err) {
-    next(err);
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch bookings",
+      error: err.message
+    });
   }
 };
 
@@ -36,7 +57,10 @@ exports.createBooking = async (req, res, next) => {
     );
 
     if (existing.length > 0) {
-      return res.status(400).json({ error: 'Room already booked for this date' });
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Room already booked for this date' 
+      });
     }
 
     const [result] = await db.query(
@@ -45,10 +69,22 @@ exports.createBooking = async (req, res, next) => {
     );
 
     // Trigger notification
-    await createNotification(req.user.id, `Booking for ${date} has been submitted and is pending approval.`, 'booking');
+    try {
+      await createNotification(req.user.id, `Booking for ${date} has been submitted and is pending approval.`, 'booking');
+    } catch (notifErr) {
+      console.warn('[NOTIF ERROR] Failed to send booking notification:', notifErr.message);
+    }
 
-    res.status(201).json({ id: result.insertId, temple_id, date, room_id, status: 'pending' });
+    res.status(201).json({ 
+      success: true,
+      message: "Booking submitted successfully",
+      data: { id: result.insertId, temple_id, date, room_id, status: 'pending' } 
+    });
   } catch (err) {
-    next(err);
+    res.status(500).json({
+      success: false,
+      message: "Failed to create booking",
+      error: err.message
+    });
   }
 };

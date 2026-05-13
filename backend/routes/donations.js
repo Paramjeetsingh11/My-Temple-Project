@@ -1,10 +1,11 @@
 const express = require('express');
 const router = express.Router();
 const donationController = require('../controllers/donationController');
-const authMiddleware = require('../middleware/authMiddleware');
+const { verifyToken } = require('../middleware/roleMiddleware');
+const authorizeRoles = require('../middleware/authorizeRoles');
 
-router.get('/', authMiddleware, donationController.getAllDonations);
-router.post('/create-order', authMiddleware, donationController.createOrder);
-router.post('/', authMiddleware, donationController.createDonation);
+router.get('/', verifyToken, authorizeRoles('SUPER_ADMIN', 'TRUSTEE'), donationController.getAllDonations);
+router.post('/create-order', verifyToken, donationController.createOrder);
+router.post('/', verifyToken, donationController.createDonation);
 
 module.exports = router;
