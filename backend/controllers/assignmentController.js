@@ -1,55 +1,57 @@
-const { db } = require('../config/db');
+const AssignmentModel = require('../models/assignmentModel');
 
-exports.assignTemple = async (req, res, next) => {
-  const { user_id, temple_id, role } = req.body;
+exports.createAssignment = async (req, res) => {
   try {
-    await db.query(
-      'INSERT INTO temple_assignments (user_id, temple_id, assigned_role) VALUES (?, ?, ?)',
-      [user_id, temple_id, role]
-    );
-    res.json({ message: 'Temple assigned successfully' });
-  } catch (err) {
-    if (err.code === 'ER_DUP_ENTRY') {
-      return res.status(400).json({ error: 'This user is already assigned to this temple' });
-    }
-    next(err);
+    const id = await AssignmentModel.createAssignment(req.body);
+    res.status(201).json({ success: true, message: 'Assignment created', data: { id } });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
-exports.getAssignments = async (req, res, next) => {
+exports.getAssignments = async (req, res) => {
   try {
-    const [rows] = await db.query(`
-      SELECT ta.*, u.name as user_name, u.email as user_email, t.name as temple_name 
-      FROM temple_assignments ta
-      JOIN users u ON ta.user_id = u.id
-      JOIN temples t ON ta.temple_id = t.id
-    `);
-    res.json(rows);
-  } catch (err) {
-    next(err);
+    const assignments = await AssignmentModel.getAssignments();
+    res.json({ success: true, data: assignments });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
-exports.removeAssignment = async (req, res, next) => {
-  const { id } = req.params;
+exports.getAssignmentById = async (req, res) => {
   try {
-    await db.query('DELETE FROM temple_assignments WHERE id = ?', [id]);
-    res.json({ message: 'Assignment removed' });
-  } catch (err) {
-    next(err);
+    const assignment = await AssignmentModel.getAssignmentById(req.params.id);
+    if (!assignment) return res.status(404).json({ success: false, message: 'Assignment not found' });
+    res.json({ success: true, data: assignment });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
-exports.getMyAssignments = async (req, res, next) => {
+exports.updateAssignment = async (req, res) => {
   try {
-    const [rows] = await db.query(`
-      SELECT ta.*, t.name as temple_name, t.location, t.image
-      FROM temple_assignments ta
-      JOIN temples t ON ta.temple_id = t.id
-      WHERE ta.user_id = ?
-    `, [req.user.id]);
-    res.json(rows);
-  } catch (err) {
-    next(err);
+    await AssignmentModel.updateAssignment(req.params.id, req.body);
+    res.json({ success: true, message: 'Assignment updated' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+exports.deleteAssignment = async (req, res) => {
+  try {
+    await AssignmentModel.deleteAssignment(req.params.id);
+    res.json({ success: true, message: 'Assignment deleted' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+exports.getMyAssignments = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const assignments = await AssignmentModel.getAssignmentsByUser(userId);
+    res.json({ success: true, data: assignments });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
   }
 };

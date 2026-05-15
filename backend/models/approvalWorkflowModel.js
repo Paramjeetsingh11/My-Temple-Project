@@ -1,0 +1,110 @@
+const { db } = require('../config/db');
+
+class ApprovalWorkflowModel {
+  static async createRequest(requestData) {
+    const { request_type, temple_id, submitted_by, payload_json, assigned_trustee_id } = requestData;
+    const [result] = await db.query(
+      `INSERT INTO approval_requests (request_type, temple_id, submitted_by, payload_json, assigned_trustee_id, status) 
+       VALUES (?, ?, ?, ?, ?, 'PENDING')`,
+      [request_type, temple_id, submitted_by, JSON.stringify(payload_json), assigned_trustee_id]
+    );
+    return result.insertId;
+  }
+
+  static async getRequestById(id) {
+    const [rows] = await db.query('SELECT * FROM approval_requests WHERE id = ?', [id]);
+    return rows[0];
+  }
+
+  static async getRequestsByOperator(operatorId) {
+    const [rows] = await db.query(
+      `SELECT r.*, t.name as temple_name 
+       FROM approval_requests r 
+       JOIN temples t ON r.temple_id = t.id 
+       WHERE r.submitted_by = ? 
+       ORDER BY r.created_at DESC`,
+      [operatorId]
+    );
+    return rows;
+  }
+
+  static async getReviewQueue(trusteeId) {
+    const [rows] = await db.query(
+      `SELECT r.*, t.name as temple_name, u.name as submitted_by_name 
+       FROM approval_requests r 
+       JOIN temples t ON r.temple_id = t.id 
+       JOIN users u ON r.submitted_by = u.id 
+       WHERE r.assigned_trustee_id = ? AND r.status IN ('PENDING', 'UNDER_REVIEW') 
+       ORDER BY r.created_at ASC`,
+      [trusteeId]
+    );
+    return rows;
+  }
+
+  static async updateStatus(id, updateData) {
+    const fields = [];
+    const values = [];
+
+    if (updateData.status) {
+      fields.push('status = ?');
+      values.push(updateData.status);
+    }
+    if (updateData.reviewed_by !== undefined) {
+      fields.push('reviewed_by = ?');
+      values.push(updateData.reviewed_by);
+    }
+    if (updateData.approved_by !== undefined) {
+      fields.push('approved_by = ?');
+      values.push(updateData.approved_by);
+    }
+    if (updateData.remarks !== undefined) {
+      fields.push('remarks = ?');
+      values.push(updateData.remarks);
+    }
+    if (updateData.rejection_reason !== undefined) {
+      fields.push('rejection_reason = ?');
+      values.push(updateData.rejection_reason);
+    }
+
+    if (fields.length === 0) return false;
+
+    values.push(id);
+    const [result] = await db.query(
+      `UPDATE approval_requests SET ${fields.join(', ')} WHERE id = ?`,
+      values
+    );
+    return result.affectedRows > 0;
+  }
+
+  static async logAction(logData) {
+    const { request_id, action_by, action, previous_status, new_status, remarks } = logData;
+    await db.query(
+      `INSERT INTO workflow_audit_logs (request_id, action_by, action, previous_status, new_status, remarks) 
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [request_id, action_by, action, previous_status, new_status, remarks]
+    );
+  }
+
+  static async getAuditLogs() {
+    const [rows] = await db.query(
+      `SELECT l.*, u.name as action_by_name, r.request_type, r.temple_id 
+       FROM workflow_audit_logs l 
+       JOIN users u ON l.action_by = u.id 
+       JOIN approval_requests r ON l.request_id = r.id 
+       ORDER BY l.created_at DESC`
+    );
+    return rows;
+  }
+  static async getAllRequests() {
+    const [rows] = await db.query(
+      `SELECT r.*, t.name as temple_name, u.name as submitted_by_name 
+       FROM approval_requests r 
+       JOIN temples t ON r.temple_id = t.id 
+       JOIN users u ON r.submitted_by = u.id 
+       ORDER BY r.created_at DESC`
+    );
+    return rows;
+  }
+}
+
+module.exports = ApprovalWorkflowModel;

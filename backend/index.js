@@ -16,6 +16,7 @@ const notificationRoutes = require('./routes/notifications');
 const aartiRoutes = require('./routes/aarti');
 const eventRoutes = require('./routes/events');
 const assignmentRoutes = require('./routes/assignments');
+const workflowRoutes = require('./routes/approvalWorkflow');
 const { verifyEmailService } = require('./utils/emailService');
 
 
@@ -106,6 +107,7 @@ app.use('/api/aarti', aartiRoutes);
 app.use('/api/events', eventRoutes);
 app.use('/api/favorites', favoriteRoutes);
 app.use('/api/assignments', assignmentRoutes);
+app.use('/api/workflow', workflowRoutes);
 
 app.get('/', (req, res) => res.send('Tirtha Kshetra API Running'));
 

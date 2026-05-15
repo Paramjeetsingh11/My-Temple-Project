@@ -21,7 +21,7 @@ export default function AssignmentsPage() {
   const [formData, setFormData] = useState({
     user_id: '',
     temple_id: '',
-    role: 'operator'
+    assigned_role: 'operator'
   });
 
   const loadData = async () => {
@@ -151,7 +151,7 @@ export default function AssignmentsPage() {
                 value={formData.user_id}
                 onChange={(e) => {
                   const selectedUser = users.find(u => u.id === parseInt(e.target.value));
-                  setFormData({...formData, user_id: e.target.value, role: selectedUser?.role || 'operator'});
+                  setFormData({...formData, user_id: e.target.value, assigned_role: selectedUser?.role || 'operator'});
                 }}
               >
                 <option value="">Select a user...</option>

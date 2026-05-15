@@ -19,7 +19,7 @@ import {
 const navItems = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard, roles: ['admin', 'trustee', 'operator'] },
   { name: 'Temples', href: '/temples', icon: Building2, roles: ['admin', 'trustee', 'operator'] },
-  { name: 'Approvals', href: '/approvals', icon: CheckSquare, roles: ['admin', 'trustee'] },
+  { name: 'Approvals', href: '/approvals', icon: CheckSquare, roles: ['admin', 'trustee', 'operator'] },
   { name: 'Bookings', href: '/bookings', icon: Calendar, roles: ['admin', 'trustee'] },
   { name: 'Donations', href: '/donations', icon: Heart, roles: ['admin', 'trustee'] },
   { name: 'Aarti', href: '/aarti', icon: Clock, roles: ['admin', 'trustee', 'operator'] },

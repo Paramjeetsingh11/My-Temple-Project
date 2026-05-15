@@ -35,7 +35,7 @@ exports.getStats = async (req, res, next) => {
     const [usersCount] = await db.query('SELECT COUNT(*) as count FROM users');
     const [bookingsCount] = await db.query(`SELECT COUNT(*) as count FROM bookings ${templeFilter}`);
     const [donationsSum] = await db.query(`SELECT SUM(amount) as total FROM donations ${templeFilter} ${templeFilter ? 'AND' : 'WHERE'} status = "success"`);
-    const [approvalsCount] = await db.query(`SELECT COUNT(*) as count FROM approvals ${templeFilter} ${templeFilter ? 'AND' : 'WHERE'} status = "pending"`);
+    const [approvalsCount] = await db.query(`SELECT COUNT(*) as count FROM approval_requests ${templeFilter} ${templeFilter ? 'AND' : 'WHERE'} status = "PENDING"`);
 
     // Dynamic Chart Data (last 5 months bookings)
     const [chartRows] = await db.query(`

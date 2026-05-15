@@ -150,5 +150,35 @@ export const api = {
       method: 'POST',
       body: formData
     });
-  }
+  },
+
+  // Enterprise Workflow (Phase 4A)
+  submitWorkflowRequest: (data) => fetchWithAuth('/workflow/request', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+
+  getMyWorkflowRequests: () => fetchWithAuth('/workflow/my-requests'),
+  getWorkflowReviewQueue: () => fetchWithAuth('/workflow/review-queue'),
+  getAllWorkflowRequests: () => fetchWithAuth('/workflow/all'),
+  getWorkflowAuditLog: () => fetchWithAuth('/workflow/audit-log'),
+
+  trusteeApproveWorkflow: (id, remarks) => fetchWithAuth(`/workflow/trustee-approve/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify({ remarks })
+  }),
+
+  trusteeRejectWorkflow: (id, reason) => fetchWithAuth(`/workflow/trustee-reject/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify({ reason })
+  }),
+
+  adminApproveWorkflow: (id, remarks) => fetchWithAuth(`/workflow/admin-approve/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify({ remarks })
+  }),
+
+  publishWorkflow: (id) => fetchWithAuth(`/workflow/publish/${id}`, {
+    method: 'PUT'
+  })
 };

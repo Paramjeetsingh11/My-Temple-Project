@@ -4,12 +4,14 @@ const assignmentController = require('../controllers/assignmentController');
 const { verifyToken } = require('../middleware/roleMiddleware');
 const authorizeRoles = require('../middleware/authorizeRoles');
 
-// Super Admin only routes
-router.post('/', verifyToken, authorizeRoles('SUPER_ADMIN'), assignmentController.assignTemple);
-router.get('/', verifyToken, authorizeRoles('SUPER_ADMIN'), assignmentController.getAssignments);
-router.delete('/:id', verifyToken, authorizeRoles('SUPER_ADMIN'), assignmentController.removeAssignment);
+// Public/Shared routes
+router.get('/my', verifyToken, assignmentController.getMyAssignments);
 
-// Authenticated staff route to see their own assignments
-router.get('/my', verifyToken, authorizeRoles('SUPER_ADMIN', 'TRUSTEE', 'OPERATOR'), assignmentController.getMyAssignments);
+// Admin-only routes
+router.get('/', verifyToken, authorizeRoles('admin'), assignmentController.getAssignments);
+router.post('/', verifyToken, authorizeRoles('admin'), assignmentController.createAssignment);
+router.get('/:id', verifyToken, authorizeRoles('admin'), assignmentController.getAssignmentById);
+router.put('/:id', verifyToken, authorizeRoles('admin'), assignmentController.updateAssignment);
+router.delete('/:id', verifyToken, authorizeRoles('admin'), assignmentController.deleteAssignment);
 
 module.exports = router;
