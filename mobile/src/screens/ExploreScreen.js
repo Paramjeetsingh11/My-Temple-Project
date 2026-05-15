@@ -55,7 +55,7 @@ const ExploreScreen = ({ navigation }) => {
             temple={item}
             compact={isGrid}
             index={index}
-            onPress={() => navigation.navigate('TempleDetail', { temple: item })}
+            onPress={() => navigation.navigate('TempleDetail', { id: item.id })}
           />
         )}
       </MotiView>

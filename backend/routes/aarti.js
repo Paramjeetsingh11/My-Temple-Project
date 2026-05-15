@@ -4,7 +4,14 @@ const aartiController = require('../controllers/aartiController');
 const { verifyToken } = require('../middleware/roleMiddleware');
 const authorizeRoles = require('../middleware/authorizeRoles');
 
-router.get('/:templeId', aartiController.getAartiByTemple);
+// Public/Authenticated access
+router.get('/temple/:templeId', aartiController.getAartiByTemple);
+router.get('/:id', verifyToken, aartiController.getAartiById);
+
+// Protected access
+router.get('/', verifyToken, authorizeRoles('SUPER_ADMIN'), aartiController.getAllAartis);
 router.post('/', verifyToken, authorizeRoles('SUPER_ADMIN', 'TRUSTEE', 'OPERATOR'), aartiController.addAarti);
+router.put('/:id', verifyToken, authorizeRoles('SUPER_ADMIN', 'TRUSTEE', 'OPERATOR'), aartiController.updateAarti);
+router.delete('/:id', verifyToken, authorizeRoles('SUPER_ADMIN', 'TRUSTEE', 'OPERATOR'), aartiController.deleteAarti);
 
 module.exports = router;

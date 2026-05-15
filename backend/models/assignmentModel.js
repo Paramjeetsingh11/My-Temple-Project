@@ -66,6 +66,14 @@ class AssignmentModel {
     );
     return rows.length > 0;
   }
+
+  static async isTrusteeAssigned(userId, templeId) {
+    const [rows] = await db.query(
+      'SELECT id FROM temple_assignments WHERE user_id = ? AND temple_id = ? AND assigned_role = "trustee"',
+      [userId, templeId]
+    );
+    return rows.length > 0;
+  }
 }
 
 module.exports = AssignmentModel;

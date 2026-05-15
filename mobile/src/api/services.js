@@ -12,7 +12,7 @@ export const templeService = {
     return response.data;
   },
   getAarti: async (templeId) => {
-    const response = await apiClient.get(`/aarti/${templeId}`);
+    const response = await apiClient.get(`/aarti/temple/${templeId}`);
     return response.data;
   },
   getEvents: async (templeId) => {

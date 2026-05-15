@@ -171,6 +171,7 @@ class ApprovalWorkflowService {
   static async applyApprovedChanges(request) {
     const { request_type, temple_id, payload_json } = request;
     const { db } = require('../config/db');
+    const AartiModel = require('../models/aartiModel');
 
     try {
       if (request_type === 'AARTI_UPDATE' || request_type === 'TEMPLE_UPDATE' || request_type === 'EVENT_UPDATE') {
@@ -181,16 +182,30 @@ class ApprovalWorkflowService {
             [payload_json.description, temple_id]
           );
         }
-        
-        // Add more logic here for other specific fields in the payload
-        // e.g., if (payload_json.timings) { ... }
+      } else if (request_type === 'AARTI_ADD') {
+        await AartiModel.create({
+          temple_id: payload_json.temple_id,
+          aarti_name: payload_json.aarti_name,
+          start_time: payload_json.start_time,
+          end_time: payload_json.end_time,
+          description: payload_json.description,
+          created_by: request.approved_by
+        });
+      } else if (request_type === 'AARTI_EDIT') {
+        await AartiModel.update(payload_json.aarti_id, {
+          aarti_name: payload_json.aarti_name,
+          start_time: payload_json.start_time,
+          end_time: payload_json.end_time,
+          description: payload_json.description,
+          updated_by: request.approved_by
+        });
+      } else if (request_type === 'AARTI_DELETE') {
+        await AartiModel.softDelete(payload_json.aarti_id, request.approved_by);
       }
       
       console.log(`[WORKFLOW] Successfully applied ${request_type} changes for temple ${temple_id}`);
     } catch (error) {
       console.error(`[WORKFLOW APPLY ERROR] ${error.message}`);
-      // Note: We don't throw here to avoid blocking the workflow status update, 
-      // but in a production system we might want atomic transactions.
     }
   }
 }

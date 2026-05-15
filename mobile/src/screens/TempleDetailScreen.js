@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { Platform, View, Text, ScrollView, SafeAreaView, Pressable, Dimensions, Animated, ActivityIndicator, Share, Linking } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { ChevronLeft, Share2, MapPin, Clock, Calendar, Heart, Navigation, Star, CheckCircle2, ShieldCheck } from 'lucide-react-native';
+import { ChevronLeft, Share2, MapPin, Clock, Calendar, Heart, Navigation, Star, CheckCircle2, ShieldCheck, AlertCircle } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS } from '../utils/theme';
 import AnimatedButton from '../components/AnimatedButton';
@@ -11,36 +11,89 @@ import { templeService, favoriteService } from '../api/services';
 const HEADER_SCROLL_THRESHOLD = 280;
 
 const TempleDetailScreen = ({ route, navigation }) => {
-  const { temple } = route.params;
+  const { id, templeId, temple: initialTemple } = route.params || {};
+  const effectiveTempleId = id || templeId || initialTemple?.id;
+
   const { width } = Dimensions.get('window');
   const scrollY = useRef(new Animated.Value(0)).current;
   const [headerTitle, setHeaderTitle] = useState(false);
   const [liked, setLiked] = useState(false);
   const [aartiList, setAartiList] = useState([]);
   const [eventList, setEventList] = useState([]);
+  const [temple, setTemple] = useState(initialTemple || null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const formatTime = (timeStr) => {
+    if (!timeStr) return 'N/A';
+    try {
+      // Handle HH:mm:ss format
+      const [hours, minutes] = timeStr.split(':');
+      const h = parseInt(hours, 10);
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const h12 = h % 12 || 12;
+      return `${h12}:${minutes} ${ampm}`;
+    } catch (e) {
+      return timeStr;
+    }
+  };
 
   useEffect(() => {
     const fetchData = async () => {
+      if (!effectiveTempleId) {
+        setError('Invalid Temple ID');
+        setLoading(false);
+        return;
+      }
+
       try {
-        const [aartis, events, favorites] = await Promise.all([
-          templeService.getAarti(temple.id),
-          templeService.getEvents(temple.id),
+        setLoading(true);
+        setError(null);
+
+        const [templeData, aartiResponse, eventResponse, favorites] = await Promise.all([
+          templeService.getTempleDetails(effectiveTempleId),
+          templeService.getAarti(effectiveTempleId),
+          templeService.getEvents(effectiveTempleId),
           favoriteService.getFavorites()
         ]);
-        setAartiList(aartis);
-        setEventList(events);
-        setLiked(favorites.some(f => f.temple_id === temple.id));
+
+        const safeTemple = templeData?.data || templeData;
+        setTemple(safeTemple);
+
+        // Task 3: Add Debug Logging
+        console.log('AARTI API RAW RESPONSE:', aartiResponse);
+
+        // Task 2: Fix Frontend Response Parsing
+        const rawAartis = Array.isArray(aartiResponse)
+          ? aartiResponse
+          : aartiResponse?.data?.data || aartiResponse?.data || aartiResponse?.aartis || [];
+        
+        console.log('PARSED AARTI LIST:', rawAartis);
+        
+        const sortedAartis = [...rawAartis]
+          .filter(a => a && (a.status === 'active' || a.status === undefined) && !a.is_deleted)
+          .sort((a, b) => (a.start_time || '').localeCompare(b.start_time || ''));
+
+        setAartiList(sortedAartis);
+
+        const safeEventData = Array.isArray(eventResponse)
+          ? eventResponse
+          : eventResponse?.data || eventResponse?.events || [];
+        setEventList(safeEventData);
+
+        setLiked(Array.isArray(favorites) && favorites.some(f => f.temple_id === Number(effectiveTempleId)));
       } catch (err) {
         console.error('Failed to fetch temple detail data', err);
+        setError('Unable to load temple details. Please try again.');
       } finally {
         setLoading(false);
       }
     };
     fetchData();
-  }, [temple.id]);
+  }, [effectiveTempleId]);
 
   const handleToggleFavorite = async () => {
+    if (!temple) return;
     try {
       const res = await favoriteService.toggleFavorite(temple.id);
       setLiked(res.status === 'added');
@@ -50,6 +103,7 @@ const TempleDetailScreen = ({ route, navigation }) => {
   };
 
   const handleShare = async () => {
+    if (!temple) return;
     try {
       await Share.share({
         message: `Experience the divine grace of ${temple.name} in ${temple.location}. Download Tirtha Kshetra App now!`,
@@ -62,10 +116,10 @@ const TempleDetailScreen = ({ route, navigation }) => {
   };
 
   const handleGetDirections = () => {
+    if (!temple) return;
     const url = `https://www.google.com/maps/dir/?api=1&destination=${temple.latitude || ''},${temple.longitude || ''}&destination_place_id=${temple.name},${temple.location}`;
     Linking.openURL(url);
   };
-
 
   const handleScroll = Animated.event(
     [{ nativeEvent: { contentOffset: { y: scrollY } } }],
@@ -78,8 +132,6 @@ const TempleDetailScreen = ({ route, navigation }) => {
     }
   );
 
-
-  // CTA elevation increases on scroll
   const ctaShadowOpacity = scrollY.interpolate({
     inputRange: [0, 200, 400],
     outputRange: [0.06, 0.14, 0.24],
@@ -93,6 +145,35 @@ const TempleDetailScreen = ({ route, navigation }) => {
       <View className="flex-1 h-px bg-gray-100" />
     </View>
   );
+
+  // Task 5: Add Enterprise Error State UI
+  if (error) {
+    return (
+      <SafeAreaView className="flex-1 bg-white items-center justify-center px-6">
+        <AlertCircle size={48} color={COLORS.primary} />
+        <Text className="text-xl font-bold text-dark mt-4 text-center">{error}</Text>
+        <Pressable 
+          className="mt-6 bg-primary px-8 py-3 rounded-full"
+          onPress={() => navigation.goBack()}
+        >
+          <Text className="text-white font-bold">Go Back</Text>
+        </Pressable>
+      </SafeAreaView>
+    );
+  }
+
+  // Task 5: Add Enterprise Loading State UI
+  if (loading && !temple) {
+    return (
+      <View className="flex-1 bg-white items-center justify-center">
+        <ActivityIndicator size="large" color={COLORS.primary} />
+        <Text className="mt-4 text-gray-500 font-medium">Loading sacred details...</Text>
+      </View>
+    );
+  }
+
+  // If no temple found at all
+  if (!temple) return null;
 
   return (
     <View className="flex-1 bg-white">
@@ -252,14 +333,18 @@ const TempleDetailScreen = ({ route, navigation }) => {
                 <Clock size={20} color={COLORS.secondary} />
                 <View className="ml-3">
                   <Text className="text-xs text-gray-400 font-semibold uppercase tracking-wider">Timings</Text>
-                  <Text className="text-sm font-bold text-dark mt-0.5">{temple.timings.split(' - ')[0]}</Text>
+                  <Text className="text-sm font-bold text-dark mt-0.5">{temple.timings ? temple.timings.split(' - ')[0] : 'N/A'}</Text>
                 </View>
               </View>
               <View className="bg-gray-50 px-4 py-4 rounded-2xl flex-row items-center flex-1 border border-gray-100">
                 <Calendar size={20} color={COLORS.secondary} />
                 <View className="ml-3">
                   <Text className="text-xs text-gray-400 font-semibold uppercase tracking-wider">Next Aarti</Text>
-                  <Text className="text-sm font-bold text-dark mt-0.5">{aartiList[0]?.name || 'Fetching...'}</Text>
+                  <Text className="text-sm font-bold text-dark mt-0.5">
+                    {Array.isArray(aartiList) && aartiList.length > 0 
+                      ? `${aartiList[0].aarti_name || aartiList[0].name} (${formatTime(aartiList[0].start_time)})` 
+                      : 'N/A'}
+                  </Text>
                 </View>
               </View>
             </View>
@@ -282,17 +367,34 @@ const TempleDetailScreen = ({ route, navigation }) => {
               className="bg-orange-50 p-5 rounded-3xl border border-orange-100"
               style={Platform.OS === 'web' ? { boxShadow: '0 14px 35px rgba(255,122,0,0.10)' } : { elevation: 2 }}
             >
-              {loading ? <ActivityIndicator color={COLORS.primary} /> : aartiList.map((aarti, index) => (
-                <View key={index} className={`flex-row justify-between items-center ${index < aartiList.length - 1 ? 'mb-4 pb-4 border-b border-orange-100' : ''}`}>
-                  <View className="flex-row items-center">
-                    <View className="w-2 h-2 rounded-full bg-primary mr-3" />
-                    <Text className="text-base text-dark font-semibold">
-                      {aarti.name}
-                    </Text>
+              {/* Task 4: Fix .map() crash with defensive rendering */}
+              {loading ? (
+                <ActivityIndicator color={COLORS.primary} />
+              ) : Array.isArray(aartiList) && aartiList.length > 0 ? (
+                aartiList.map((aarti, index) => (
+                  <View key={index} className={`flex-col ${index < aartiList.length - 1 ? 'mb-4 pb-4 border-b border-orange-100' : ''}`}>
+                    <View className="flex-row justify-between items-center">
+                      <View className="flex-row items-center">
+                        <View className="w-2 h-2 rounded-full bg-primary mr-3" />
+                        <Text className="text-base text-dark font-semibold">
+                          {aarti.aarti_name || aarti.name}
+                        </Text>
+                      </View>
+                      <Text className="text-base text-primary font-bold">
+                        {formatTime(aarti.start_time)}
+                      </Text>
+                    </View>
+                    {(aarti.description || aarti.end_time) && (
+                      <View className="ml-5 mt-1">
+                        {aarti.description && <Text className="text-gray-500 text-xs">{aarti.description}</Text>}
+                        {aarti.end_time && <Text className="text-gray-400 text-[10px] mt-0.5 italic">Ends at {formatTime(aarti.end_time)}</Text>}
+                      </View>
+                    )}
                   </View>
-                  <Text className="text-base text-primary font-bold">{aarti.time}</Text>
-                </View>
-              ))}
+                ))
+              ) : (
+                <Text className="text-gray-500 text-center py-4">No aarti rituals scheduled today.</Text>
+              )}
             </View>
 
             <Divider />
@@ -301,13 +403,19 @@ const TempleDetailScreen = ({ route, navigation }) => {
             <Text className="text-2xl font-bold text-dark mb-4" style={{ letterSpacing: -0.4 }}>
               Upcoming Events
             </Text>
-            {loading ? <ActivityIndicator color={COLORS.primary} /> : eventList.map((event, index) => (
-              <View key={index} className="bg-gray-50 p-5 rounded-3xl mb-4 border border-gray-100">
-                <Text className="text-lg font-bold text-dark">{event.name}</Text>
-                <Text className="text-primary font-bold text-xs mt-1">{new Date(event.date).toLocaleDateString()}</Text>
-                <Text className="text-gray-500 mt-2 leading-5">{event.description}</Text>
-              </View>
-            ))}
+            {loading ? (
+              <ActivityIndicator color={COLORS.primary} />
+            ) : Array.isArray(eventList) && eventList.length > 0 ? (
+              eventList.map((event, index) => (
+                <View key={index} className="bg-gray-50 p-5 rounded-3xl mb-4 border border-gray-100">
+                  <Text className="text-lg font-bold text-dark">{event.name}</Text>
+                  <Text className="text-primary font-bold text-xs mt-1">{new Date(event.date).toLocaleDateString()}</Text>
+                  <Text className="text-gray-500 mt-2 leading-5">{event.description}</Text>
+                </View>
+              ))
+            ) : (
+              <Text className="text-gray-500 text-center py-4">No upcoming events found.</Text>
+            )}
 
           </MotiView>
         </View>

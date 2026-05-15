@@ -87,7 +87,9 @@ export const api = {
   getStats: () => fetchWithAuth('/stats'),
   getTemples: () => fetchWithAuth('/temples'),
   getApprovals: () => fetchWithAuth('/approvals'),
-  getAarti: (templeId) => fetchWithAuth(`/aarti/${templeId}`),
+  getAartis: () => fetchWithAuth('/aarti'),
+  getAartiById: (id) => fetchWithAuth(`/aarti/${id}`),
+  getAartisByTemple: (templeId) => fetchWithAuth(`/aarti/temple/${templeId}`),
   getEvents: (templeId) => fetchWithAuth(`/events/${templeId}`),
   
   createTemple: (data) => fetchWithAuth('/temples', {
@@ -136,6 +138,15 @@ export const api = {
   addAarti: (data) => fetchWithAuth('/aarti', {
     method: 'POST',
     body: JSON.stringify(data)
+  }),
+
+  updateAarti: (id, data) => fetchWithAuth(`/aarti/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  }),
+
+  deleteAarti: (id) => fetchWithAuth(`/aarti/${id}`, {
+    method: 'DELETE'
   }),
 
   addEvent: (data) => fetchWithAuth('/events', {

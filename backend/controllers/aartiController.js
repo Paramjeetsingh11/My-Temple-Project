@@ -1,35 +1,69 @@
-const { db } = require('../config/db');
+const AartiService = require('../services/aartiService');
 
-exports.getAartiByTemple = async (req, res, next) => {
+exports.getAllAartis = async (req, res) => {
   try {
-    const [rows] = await db.query('SELECT * FROM aarti_schedule WHERE temple_id = ?', [req.params.templeId]);
-    res.json({
-      success: true,
-      message: "Aarti schedule retrieved successfully",
-      data: rows
-    });
+    const aartis = await AartiService.getAllAartis();
+    res.json({ success: true, data: aartis });
   } catch (err) {
-    res.status(500).json({
-      success: false,
-      message: "Failed to fetch aarti schedule",
-      error: err.message
-    });
+    res.status(500).json({ success: false, message: err.message });
   }
 };
 
-exports.addAarti = async (req, res, next) => {
+exports.getAartiById = async (req, res) => {
   try {
-    const { temple_id, name, time } = req.body;
-    await db.query('INSERT INTO aarti_schedule (temple_id, name, time) VALUES (?, ?, ?)', [temple_id, name, time]);
+    const includeDeleted = req.user && req.user.role === 'admin';
+    const aarti = await AartiService.getAartiById(req.params.id, includeDeleted);
+    if (!aarti) return res.status(404).json({ success: false, message: 'Aarti not found' });
+    res.json({ success: true, data: aarti });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.getAartiByTemple = async (req, res) => {
+  try {
+    const aartis = await AartiService.getAartisByTemple(req.params.templeId);
+    res.json({ success: true, data: aartis });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.addAarti = async (req, res) => {
+  try {
+    const result = await AartiService.addAarti(req.user.id, req.user.role, req.body);
     res.status(201).json({ 
-      success: true,
-      message: 'Aarti added successfully' 
+      success: true, 
+      message: typeof result === 'number' ? 'Aarti added successfully' : 'Aarti request submitted',
+      data: result 
     });
   } catch (err) {
-    res.status(500).json({
-      success: false,
-      message: "Failed to add aarti",
-      error: err.message
+    res.status(400).json({ success: false, message: err.message });
+  }
+};
+
+exports.updateAarti = async (req, res) => {
+  try {
+    const result = await AartiService.updateAarti(req.user.id, req.user.role, req.params.id, req.body);
+    res.json({ 
+      success: true, 
+      message: result === true ? 'Aarti updated successfully' : 'Aarti update request submitted',
+      data: result 
     });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+};
+
+exports.deleteAarti = async (req, res) => {
+  try {
+    const result = await AartiService.deleteAarti(req.user.id, req.user.role, req.params.id);
+    res.json({ 
+      success: true, 
+      message: result === true ? 'Aarti deleted successfully' : 'Aarti deletion request submitted',
+      data: result 
+    });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
   }
 };

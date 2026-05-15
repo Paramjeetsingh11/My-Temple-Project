@@ -186,7 +186,7 @@ const HomeScreen = ({ navigation }) => {
         temple={item}
         horizontal
         index={index}
-        onPress={() => navigation.navigate('TempleDetail', { temple: item })}
+        onPress={() => navigation.navigate('TempleDetail', { id: item.id })}
       />
     ),
     [navigation]
@@ -349,7 +349,7 @@ const HomeScreen = ({ navigation }) => {
                 key={temple.id}
                 temple={temple}
                 index={index}
-                onPress={() => navigation.navigate('TempleDetail', { temple })}
+                onPress={() => navigation.navigate('TempleDetail', { id: temple.id })}
               />
             ))
           )}
@@ -371,7 +371,7 @@ const HomeScreen = ({ navigation }) => {
               <NearbyRow
                 key={temple.id}
                 temple={temple}
-                onPress={() => navigation.navigate('TempleDetail', { temple })}
+                onPress={() => navigation.navigate('TempleDetail', { id: temple.id })}
               />
             ))
           )}
