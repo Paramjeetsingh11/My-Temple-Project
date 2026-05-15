@@ -16,6 +16,7 @@ router.put('/trustee-reject/:id', verifyToken, authorizeRoles('TRUSTEE'), workfl
 // Admin Routes
 router.get('/all', verifyToken, authorizeRoles('SUPER_ADMIN'), workflowController.getAllRequests);
 router.put('/admin-approve/:id', verifyToken, authorizeRoles('SUPER_ADMIN'), workflowController.adminApprove);
+router.put('/admin-reject/:id', verifyToken, authorizeRoles('SUPER_ADMIN', 'ADMIN'), workflowController.adminReject);
 router.put('/publish/:id', verifyToken, authorizeRoles('SUPER_ADMIN'), workflowController.publish);
 router.get('/audit-log', verifyToken, authorizeRoles('SUPER_ADMIN'), workflowController.getAuditLog);
 

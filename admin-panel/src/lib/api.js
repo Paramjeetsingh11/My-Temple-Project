@@ -178,6 +178,11 @@ export const api = {
     body: JSON.stringify({ remarks })
   }),
 
+  adminRejectWorkflow: (id, reason) => fetchWithAuth(`/workflow/admin-reject/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify({ reason })
+  }),
+
   publishWorkflow: (id) => fetchWithAuth(`/workflow/publish/${id}`, {
     method: 'PUT'
   })

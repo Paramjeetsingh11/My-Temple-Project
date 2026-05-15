@@ -118,6 +118,30 @@ class ApprovalWorkflowService {
     });
   }
 
+  static async adminReject(adminId, requestId, reason) {
+    const request = await ApprovalWorkflowModel.getRequestById(requestId);
+    if (!request) throw new Error('Request not found');
+
+    const nextStatus = STATUS.REJECTED;
+    if (!isValidTransition(request.status, nextStatus)) {
+      throw new Error(`Invalid status transition from ${request.status} to ${nextStatus}`);
+    }
+
+    await ApprovalWorkflowModel.updateStatus(requestId, {
+      status: nextStatus,
+      rejection_reason: reason
+    });
+
+    await ApprovalWorkflowModel.logAction({
+      request_id: requestId,
+      action_by: adminId,
+      action: 'REJECT',
+      previous_status: request.status,
+      new_status: nextStatus,
+      remarks: reason
+    });
+  }
+
   static async publish(adminId, requestId) {
     const request = await ApprovalWorkflowModel.getRequestById(requestId);
     if (!request) throw new Error('Request not found');

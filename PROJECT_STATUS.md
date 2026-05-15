@@ -72,6 +72,8 @@ Phase 4 (Approval Workflow System) completed. Both backend foundation and enterp
 - [x] **Trustee Visibility Hotfix applied (Trustees see only assigned requests).**
 - [x] **Operator Restriction enforced (Operators limited to assigned temples).**
 - [x] **Super Admin Assignment Panel implemented for dynamic mapping.**
-- [x] **Full Enterprise E2E Testing Suite (backend/test-enterprise-system.js) passing.**
+- [x] **Separate admin rejection flow implemented (Enterprise RBAC fix).**
+- [x] **Dynamic role-aware workflow actions completed (Trustee vs Admin reject).**
+- [x] **Full Enterprise E2E Testing Suite (backend/test-admin-reject.js) passing.**
 - [x] All backend and frontend tests passing.
 - [x] No regressions in Chrome or Edge.

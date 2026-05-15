@@ -90,6 +90,21 @@ exports.adminApprove = async (req, res) => {
   }
 };
 
+exports.adminReject = async (req, res) => {
+  try {
+    const adminId = req.user.id;
+    const { id } = req.params;
+    const { reason } = req.body;
+    await ApprovalWorkflowService.adminReject(adminId, id, reason);
+    res.json({
+      success: true,
+      message: 'Request rejected by admin'
+    });
+  } catch (error) {
+    res.status(400).json({ success: false, error: error.message });
+  }
+};
+
 exports.publish = async (req, res) => {
   try {
     const adminId = req.user.id;

@@ -102,7 +102,12 @@ export default function ApprovalsPage() {
       } else if (action === 'reject') {
         const reason = prompt('Please enter rejection reason:');
         if (!reason) return;
-        await api.trusteeRejectWorkflow(id, reason);
+        
+        if (user?.role === 'admin') {
+          await api.adminRejectWorkflow(id, reason);
+        } else {
+          await api.trusteeRejectWorkflow(id, reason);
+        }
       }
       toast.success(`${action.charAt(0).toUpperCase() + action.slice(1)} successful`);
       loadData(false);
@@ -265,10 +270,12 @@ export default function ApprovalsPage() {
                       </div>
                     )}
 
-                    {user?.role === 'admin' && approval.status === 'TRUSTEE_APPROVED' && (
+                    {user?.role === 'admin' && (approval.status === 'TRUSTEE_APPROVED' || approval.status === 'SUPER_ADMIN_APPROVED') && (
                       <div className="flex gap-2">
                         <Button variant="outline" size="sm" className="text-rose-600" onClick={() => handleAction('reject', approval.id)}>Reject</Button>
-                        <Button size="sm" className="bg-purple-600 hover:bg-purple-700" onClick={() => handleAction('approve', approval.id)}>Approve</Button>
+                        {approval.status === 'TRUSTEE_APPROVED' && (
+                          <Button size="sm" className="bg-purple-600 hover:bg-purple-700" onClick={() => handleAction('approve', approval.id)}>Approve</Button>
+                        )}
                       </div>
                     )}
 
