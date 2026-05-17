@@ -32,7 +32,7 @@ function AuthSuccessContent() {
             localStorage.setItem('user', JSON.stringify(user));
             
             toast.success('Login successful!');
-            router.push('/');
+            router.push(user.redirectPath || (user.role === 'admin' ? '/super-admin/dashboard' : user.role === 'trustee' ? '/trustee/dashboard' : '/operator/dashboard'));
           } else {
             // Normal user trying to log into admin panel
             toast.success('Redirecting to the app...');

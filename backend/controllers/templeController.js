@@ -1,9 +1,24 @@
 const { db } = require('../config/db');
+const jwt = require('jsonwebtoken');
+const TenantAccessModel = require('../models/tenantAccessModel');
+
+const getOptionalUser = (req) => {
+  if (req.user) return req.user;
+  const authHeader = req.header('Authorization');
+  const token = authHeader?.startsWith('Bearer ') ? authHeader.replace('Bearer ', '') : authHeader;
+  if (!token) return null;
+  try {
+    return jwt.verify(token, process.env.JWT_SECRET || 'super_secret_jwt_key_123');
+  } catch {
+    return null;
+  }
+};
 
 exports.getAllTemples = async (req, res, next) => {
   try {
     const { q } = req.query;
-    const { role, id: userId } = req.user || {};
+    const currentUser = getOptionalUser(req) || {};
+    const { role, id: userId } = currentUser;
     
     let query = 'SELECT * FROM temples';
     let params = [];
@@ -15,10 +30,14 @@ exports.getAllTemples = async (req, res, next) => {
       params.push(`%${q}%`, `%${q}%`);
     }
 
-    // Role-based assignment filter (admin sees all, trustee/operator see assigned)
-    if (role === 'trustee' || role === 'operator') {
-      conditions.push('id IN (SELECT temple_id FROM temple_assignments WHERE user_id = ?)');
+    if (role === 'trustee') {
+      conditions.push('id IN (SELECT temple_id FROM trustee_temples WHERE trustee_id = ? AND ownership_status = "active")');
       params.push(userId);
+    } else if (role === 'operator') {
+      conditions.push('id IN (SELECT temple_id FROM operator_assignments WHERE operator_id = ? AND status = "active")');
+      params.push(userId);
+    } else if (role !== 'admin') {
+      conditions.push('status = "published" AND visibility = "public"');
     }
 
     if (conditions.length > 0) {
@@ -87,9 +106,13 @@ exports.createTemple = async (req, res, next) => {
   try {
     const { name, location, description, image } = req.body;
     const [result] = await db.query(
-      'INSERT INTO temples (name, location, description, image, created_by) VALUES (?, ?, ?, ?, ?)',
-      [name, location, description, image, req.user.id]
+      'INSERT INTO temples (name, location, description, image, created_by, trustee_id, status, visibility) VALUES (?, ?, ?, ?, ?, ?, "published", "public")',
+      [name, location, description, image, req.user.id, req.user.id]
     );
+    await db.query(
+      'INSERT IGNORE INTO trustee_temples (trustee_id, temple_id) VALUES (?, ?)',
+      [req.user.id, result.insertId]
+    ).catch(() => {});
     res.status(201).json({ 
       success: true,
       message: "Temple created successfully",
@@ -108,6 +131,13 @@ exports.updateTemple = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { name, location, description, image } = req.body;
+
+    if (req.user.role === 'trustee') {
+      const ownsTemple = await TenantAccessModel.isTrusteeTempleOwner(req.user.id, id);
+      if (!ownsTemple) {
+        return res.status(403).json({ success: false, message: 'Unauthorized: temple is outside your trustee ecosystem' });
+      }
+    }
     
     await db.query(
       'UPDATE temples SET name = ?, location = ?, description = ?, image = ? WHERE id = ?',
@@ -130,6 +160,12 @@ exports.updateTemple = async (req, res, next) => {
 exports.uploadTempleMedia = async (req, res, next) => {
   try {
     const { id } = req.params;
+    if (req.user.role === 'trustee') {
+      const ownsTemple = await TenantAccessModel.isTrusteeTempleOwner(req.user.id, id);
+      if (!ownsTemple) {
+        return res.status(403).json({ success: false, message: 'Unauthorized: temple is outside your trustee ecosystem' });
+      }
+    }
     if (!req.file) {
       return res.status(400).json({ success: false, message: 'No file uploaded' });
     }

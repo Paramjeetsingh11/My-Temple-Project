@@ -6,7 +6,7 @@ const authorizeRoles = require('../middleware/authorizeRoles');
 const { body } = require('express-validator');
 const { validateRequest } = require('../middleware/validateRequest');
 
-router.get('/', verifyToken, authorizeRoles('SUPER_ADMIN', 'TRUSTEE'), bookingController.getAllBookings);
+router.get('/', verifyToken, authorizeRoles('SUPER_ADMIN', 'TRUSTEE', 'OPERATOR', 'USER'), bookingController.getAllBookings);
 router.post('/', 
   verifyToken, 
   [

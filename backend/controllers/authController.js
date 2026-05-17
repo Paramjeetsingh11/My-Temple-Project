@@ -9,6 +9,19 @@ const generateOTP = () => Math.floor(100000 + Math.random() * 900000).toString()
 const STAFF_ROLES = new Set(['admin', 'trustee', 'operator']);
 const googleClient = new OAuth2Client();
 
+const getRoleRedirectPath = (role) => {
+  switch (role) {
+    case 'admin':
+      return '/super-admin/dashboard';
+    case 'trustee':
+      return '/trustee/dashboard';
+    case 'operator':
+      return '/operator/dashboard';
+    default:
+      return '/app/home';
+  }
+};
+
 const appendAuthParams = (baseUrl, token, userData) => {
   const separator = baseUrl.includes('?') ? '&' : '?';
   return `${baseUrl}${separator}token=${token}&user=${userData}`;
@@ -60,7 +73,8 @@ const toAuthUser = (user) => ({
   name: user.name,
   email: user.email,
   role: user.role,
-  profile_image: user.profile_image
+  profile_image: user.profile_image,
+  redirectPath: getRoleRedirectPath(user.role)
 });
 
 const getAllowedGoogleAudiences = () => [
@@ -206,6 +220,7 @@ exports.login = async (req, res, next) => {
       return res.json({ 
         token, 
         user: toAuthUser(user),
+        redirectPath: getRoleRedirectPath(user.role),
         message: 'Admin login successful'
       });
     }
@@ -259,7 +274,7 @@ exports.verifyLoginOtp = async (req, res, next) => {
     
     const token = createToken(user);
     
-    res.json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role } });
+    res.json({ token, user: toAuthUser(user), redirectPath: getRoleRedirectPath(user.role) });
   } catch (err) {
     next(err);
   }
@@ -360,7 +375,7 @@ exports.getMe = async (req, res, next) => {
   try {
     const [users] = await db.query('SELECT id, name, email, role, is_verified FROM users WHERE id = ?', [req.user.id]);
     if (users.length === 0) return res.status(404).json({ error: 'User not found' });
-    res.json(users[0]);
+    res.json({ ...users[0], redirectPath: getRoleRedirectPath(users[0].role) });
   } catch (err) {
     next(err);
   }

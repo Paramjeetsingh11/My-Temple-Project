@@ -55,8 +55,9 @@ export default function ApprovalsPage() {
 
       let templeData = [];
       if (currentUser?.role === 'operator') {
-        const assignments = await api.getMyAssignments();
-        templeData = assignments.map((a: any) => ({ id: a.temple_id, name: a.temple_name }));
+        templeData = await api.getOperatorTemples();
+      } else if (currentUser?.role === 'trustee') {
+        templeData = await api.getTrusteeTemples();
       } else {
         templeData = await api.getTemples();
       }
@@ -96,20 +97,19 @@ export default function ApprovalsPage() {
       if (action === 'verify') {
         await api.trusteeApproveWorkflow(id, 'Verified via UI');
       } else if (action === 'approve') {
-        await api.adminApproveWorkflow(id, 'Final approval via UI');
+        throw new Error('Super Admin final approval was retired in R2');
       } else if (action === 'publish') {
-        await api.publishWorkflow(id);
+        throw new Error('Trustee approval now publishes directly in R2');
       } else if (action === 'reject') {
         const reason = prompt('Please enter rejection reason:');
         if (!reason) return;
         
-        if (user?.role === 'admin') {
-          await api.adminRejectWorkflow(id, reason);
-        } else {
-          await api.trusteeRejectWorkflow(id, reason);
+        if (user?.role !== 'trustee') {
+          throw new Error('Only trustees can reject operator submissions in R2');
         }
+        await api.trusteeRejectWorkflow(id, reason);
       }
-      toast.success(`${action.charAt(0).toUpperCase() + action.slice(1)} successful`);
+      toast.success(action === 'verify' ? 'Published by trustee' : `${action.charAt(0).toUpperCase() + action.slice(1)} successful`);
       loadData(false);
       if (isDetailsModalOpen) setIsDetailsModalOpen(false);
     } catch (err: any) {
@@ -186,8 +186,6 @@ export default function ApprovalsPage() {
         >
           <option value="ALL">All Statuses</option>
           <option value="PENDING">Pending</option>
-          <option value="TRUSTEE_APPROVED">Trustee Approved</option>
-          <option value="SUPER_ADMIN_APPROVED">Admin Approved</option>
           <option value="PUBLISHED">Published</option>
           <option value="REJECTED">Rejected</option>
         </select>
@@ -266,21 +264,8 @@ export default function ApprovalsPage() {
                     {user?.role === 'trustee' && (approval.status === 'PENDING' || approval.status === 'UNDER_REVIEW') && (
                       <div className="flex gap-2">
                         <Button variant="outline" size="sm" className="text-rose-600 border-rose-200 hover:bg-rose-50" onClick={() => handleAction('reject', approval.id)}>Reject</Button>
-                        <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={() => handleAction('verify', approval.id)}>Verify</Button>
+                        <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => handleAction('verify', approval.id)}>Approve & Publish</Button>
                       </div>
-                    )}
-
-                    {user?.role === 'admin' && (approval.status === 'TRUSTEE_APPROVED' || approval.status === 'SUPER_ADMIN_APPROVED') && (
-                      <div className="flex gap-2">
-                        <Button variant="outline" size="sm" className="text-rose-600" onClick={() => handleAction('reject', approval.id)}>Reject</Button>
-                        {approval.status === 'TRUSTEE_APPROVED' && (
-                          <Button size="sm" className="bg-purple-600 hover:bg-purple-700" onClick={() => handleAction('approve', approval.id)}>Approve</Button>
-                        )}
-                      </div>
-                    )}
-
-                    {user?.role === 'admin' && approval.status === 'SUPER_ADMIN_APPROVED' && (
-                      <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => handleAction('publish', approval.id)}>Publish Live</Button>
                     )}
                   </div>
                 </div>

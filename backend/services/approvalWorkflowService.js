@@ -1,5 +1,5 @@
 const ApprovalWorkflowModel = require('../models/approvalWorkflowModel');
-const AssignmentModel = require('../models/assignmentModel');
+const TenantAccessModel = require('../models/tenantAccessModel');
 const { STATUS, isValidTransition } = require('../utils/workflowTransitions');
 
 class ApprovalWorkflowService {
@@ -12,13 +12,13 @@ class ApprovalWorkflowService {
     }
 
     // 2. Verify Operator Assignment
-    const isAssigned = await AssignmentModel.isOperatorAssigned(operatorId, temple_id);
+    const isAssigned = await TenantAccessModel.isOperatorAssigned(operatorId, temple_id);
     if (!isAssigned) {
       throw new Error('Unauthorized: You are not assigned to this temple.');
     }
 
     // 3. Lookup Assigned Trustee
-    const assigned_trustee_id = await AssignmentModel.getTrusteeForTemple(temple_id);
+    const assigned_trustee_id = await TenantAccessModel.getTrusteeForTemple(temple_id);
     if (!assigned_trustee_id) {
       throw new Error('No trustee assigned to this temple. Please contact administrator.');
     }
@@ -46,8 +46,13 @@ class ApprovalWorkflowService {
   static async trusteeApprove(trusteeId, requestId, remarks) {
     const request = await ApprovalWorkflowModel.getRequestById(requestId);
     if (!request) throw new Error('Request not found');
+
+    const ownsTemple = await TenantAccessModel.isTrusteeTempleOwner(trusteeId, request.temple_id);
+    if (!ownsTemple || Number(request.assigned_trustee_id) !== Number(trusteeId)) {
+      throw new Error('Unauthorized: request does not belong to this trustee ecosystem');
+    }
     
-    const nextStatus = STATUS.TRUSTEE_APPROVED;
+    const nextStatus = STATUS.PUBLISHED;
     if (!isValidTransition(request.status, nextStatus)) {
       throw new Error(`Invalid status transition from ${request.status} to ${nextStatus}`);
     }
@@ -55,22 +60,38 @@ class ApprovalWorkflowService {
     await ApprovalWorkflowModel.updateStatus(requestId, {
       status: nextStatus,
       reviewed_by: trusteeId,
+      approved_by: trusteeId,
       remarks
     });
+
+    const { db } = require('../config/db');
+    await db.query(
+      `UPDATE content_submissions
+       SET status = 'PUBLISHED', reviewed_by = ?, reviewed_at = NOW(), published_by = ?, published_at = NOW()
+       WHERE request_id = ?`,
+      [trusteeId, trusteeId, requestId]
+    ).catch(() => {});
+
+    await this.applyApprovedChanges({ ...request, approved_by: trusteeId });
 
     await ApprovalWorkflowModel.logAction({
       request_id: requestId,
       action_by: trusteeId,
-      action: 'TRUSTEE_APPROVE',
+      action: 'TRUSTEE_PUBLISH',
       previous_status: request.status,
       new_status: nextStatus,
-      remarks
+      remarks: remarks || 'Approved and published by trustee'
     });
   }
 
   static async trusteeReject(trusteeId, requestId, reason) {
     const request = await ApprovalWorkflowModel.getRequestById(requestId);
     if (!request) throw new Error('Request not found');
+
+    const ownsTemple = await TenantAccessModel.isTrusteeTempleOwner(trusteeId, request.temple_id);
+    if (!ownsTemple || Number(request.assigned_trustee_id) !== Number(trusteeId)) {
+      throw new Error('Unauthorized: request does not belong to this trustee ecosystem');
+    }
 
     const nextStatus = STATUS.REJECTED;
     if (!isValidTransition(request.status, nextStatus)) {
@@ -83,6 +104,14 @@ class ApprovalWorkflowService {
       rejection_reason: reason
     });
 
+    const { db } = require('../config/db');
+    await db.query(
+      `UPDATE content_submissions
+       SET status = 'REJECTED', reviewed_by = ?, reviewed_at = NOW(), rejection_reason = ?
+       WHERE request_id = ?`,
+      [trusteeId, reason, requestId]
+    ).catch(() => {});
+
     await ApprovalWorkflowModel.logAction({
       request_id: requestId,
       action_by: trusteeId,
@@ -94,28 +123,7 @@ class ApprovalWorkflowService {
   }
 
   static async adminApprove(adminId, requestId, remarks) {
-    const request = await ApprovalWorkflowModel.getRequestById(requestId);
-    if (!request) throw new Error('Request not found');
-
-    const nextStatus = STATUS.SUPER_ADMIN_APPROVED;
-    if (!isValidTransition(request.status, nextStatus)) {
-      throw new Error(`Invalid status transition from ${request.status} to ${nextStatus}. Request must be approved by a trustee first.`);
-    }
-
-    await ApprovalWorkflowModel.updateStatus(requestId, {
-      status: nextStatus,
-      approved_by: adminId,
-      remarks
-    });
-
-    await ApprovalWorkflowModel.logAction({
-      request_id: requestId,
-      action_by: adminId,
-      action: 'ADMIN_APPROVE',
-      previous_status: request.status,
-      new_status: nextStatus,
-      remarks
-    });
+    throw new Error('Super Admin final approval has been retired in R2. Trustee is the publishing authority.');
   }
 
   static async adminReject(adminId, requestId, reason) {
@@ -143,29 +151,7 @@ class ApprovalWorkflowService {
   }
 
   static async publish(adminId, requestId) {
-    const request = await ApprovalWorkflowModel.getRequestById(requestId);
-    if (!request) throw new Error('Request not found');
-
-    const nextStatus = STATUS.PUBLISHED;
-    if (!isValidTransition(request.status, nextStatus)) {
-      throw new Error(`Invalid status transition from ${request.status} to ${nextStatus}. Request must be approved by admin first.`);
-    }
-
-    await ApprovalWorkflowModel.updateStatus(requestId, {
-      status: nextStatus
-    });
-
-    // Apply changes to live data
-    await this.applyApprovedChanges(request);
-
-    await ApprovalWorkflowModel.logAction({
-      request_id: requestId,
-      action_by: adminId,
-      action: 'PUBLISH',
-      previous_status: request.status,
-      new_status: nextStatus,
-      remarks: 'Published to live system'
-    });
+    throw new Error('Super Admin publishing has been retired in R2. Trustee publishes approved submissions.');
   }
 
   static async applyApprovedChanges(request) {
@@ -203,6 +189,17 @@ class ApprovalWorkflowService {
         await AartiModel.softDelete(payload_json.aarti_id, request.approved_by);
       }
       
+      await db.query(
+        'UPDATE temples SET published_by = ?, published_at = NOW(), last_reviewed_at = NOW(), status = "published", visibility = "public" WHERE id = ?',
+        [request.approved_by, temple_id]
+      ).catch(() => {});
+
+      await db.query(
+        `INSERT INTO published_content_versions (request_id, temple_id, content_type, payload_json, published_by)
+         VALUES (?, ?, ?, ?, ?)`,
+        [request.id, temple_id, request_type, JSON.stringify(payload_json), request.approved_by]
+      ).catch(() => {});
+
       console.log(`[WORKFLOW] Successfully applied ${request_type} changes for temple ${temple_id}`);
     } catch (error) {
       console.error(`[WORKFLOW APPLY ERROR] ${error.message}`);

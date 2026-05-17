@@ -7,7 +7,7 @@ import { COLORS } from '../utils/theme';
 import { LOADER_DELAY_MS } from '../config/demo';
 import RoomCard from '../components/RoomCard';
 import RoomCardSkeleton from '../components/RoomCardSkeleton';
-import { bookingService } from '../api/services';
+import { bookingService, templeService } from '../api/services';
 
 const StayBookingScreen = ({ route, navigation }) => {
   const temple = route.params?.temple || {

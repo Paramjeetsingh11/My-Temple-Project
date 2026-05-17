@@ -28,7 +28,7 @@ export default function LoginPage() {
       localStorage.setItem('user', JSON.stringify(data.user));
       
       toast.success('Login successful!');
-      router.push('/');
+      router.push(data.redirectPath || data.user?.redirectPath || api.getRoleRedirectPath(data.user?.role));
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Login failed. Please check your credentials.';
       toast.error(message);
@@ -45,9 +45,9 @@ export default function LoginPage() {
           <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center mb-4">
             <Building2 className="w-6 h-6 text-orange-600" />
           </div>
-          <CardTitle className="text-2xl font-bold">Admin Portal</CardTitle>
+          <CardTitle className="text-2xl font-bold">Platform Login</CardTitle>
           <CardDescription>
-            Enter your credentials to access the Tirtha Kshetra dashboard.
+            One secure sign-in for Super Admins, Trustees and Operators.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -135,7 +135,7 @@ export default function LoginPage() {
           </form>
         </CardContent>
         <CardFooter className="flex flex-col space-y-4 text-center text-sm text-gray-500">
-          <p>Protected area. Authorized access only.</p>
+          <p>Trustees are activated only after Super Admin verification.</p>
         </CardFooter>
       </Card>
     </div>

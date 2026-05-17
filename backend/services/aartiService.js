@@ -1,5 +1,5 @@
 const AartiModel = require('../models/aartiModel');
-const AssignmentModel = require('../models/assignmentModel');
+const TenantAccessModel = require('../models/tenantAccessModel');
 const ApprovalWorkflowService = require('./approvalWorkflowService');
 
 class AartiService {
@@ -18,14 +18,8 @@ class AartiService {
   static async addAarti(userId, role, data) {
     const { temple_id, aarti_name, start_time, end_time, description } = data;
 
-    // RBAC and Workflow Logic
-    if (role === 'admin') {
-      // Super Admin: Direct Add
-      return await AartiModel.create({ ...data, created_by: userId });
-    }
-
     if (role === 'trustee') {
-      const isAssigned = await AssignmentModel.isTrusteeAssigned(userId, temple_id);
+      const isAssigned = await TenantAccessModel.isTrusteeTempleOwner(userId, temple_id);
       if (isAssigned) {
         // Assigned Trustee: Direct Add
         return await AartiModel.create({ ...data, created_by: userId });
@@ -60,12 +54,8 @@ class AartiService {
 
     const temple_id = aarti.temple_id;
 
-    if (role === 'admin') {
-      return await AartiModel.update(id, { ...data, updated_by: userId });
-    }
-
     if (role === 'trustee') {
-      const isAssigned = await AssignmentModel.isTrusteeAssigned(userId, temple_id);
+      const isAssigned = await TenantAccessModel.isTrusteeTempleOwner(userId, temple_id);
       if (isAssigned) {
         return await AartiModel.update(id, { ...data, updated_by: userId });
       } else {
@@ -96,12 +86,8 @@ class AartiService {
 
     const temple_id = aarti.temple_id;
 
-    if (role === 'admin') {
-      return await AartiModel.softDelete(id, userId);
-    }
-
     if (role === 'trustee') {
-      const isAssigned = await AssignmentModel.isTrusteeAssigned(userId, temple_id);
+      const isAssigned = await TenantAccessModel.isTrusteeTempleOwner(userId, temple_id);
       if (isAssigned) {
         return await AartiModel.softDelete(id, userId);
       } else {

@@ -41,24 +41,46 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         }
 
         // Role-based path restrictions
-        const adminOnlyPaths = ['/users', '/settings', '/assignments'];
-        const trusteeOnlyPaths = ['/approvals', '/bookings', '/donations'];
+        const adminOnlyPaths = ['/users', '/trustee-applications', '/super-admin/dashboard'];
+        const trusteeOnlyPaths = ['/operators', '/bookings', '/donations'];
+        const operationalPaths = ['/temples', '/aarti', '/events', '/operators'];
+        const roleDashboards: Record<string, string> = {
+          admin: '/super-admin/dashboard',
+          trustee: '/trustee/dashboard',
+          operator: '/operator/dashboard',
+        };
+
+        if (pathname === '/') {
+          router.push(roleDashboards[currentRole] || '/login');
+          return;
+        }
+
+        const requestedRoleDashboard = Object.entries(roleDashboards).find(([, route]) => route === pathname);
+        if (requestedRoleDashboard && requestedRoleDashboard[0] !== currentRole) {
+          router.push(roleDashboards[currentRole] || '/login');
+          return;
+        }
         
+        if (currentRole === 'admin' && operationalPaths.includes(pathname)) {
+          router.push(roleDashboards.admin);
+          return;
+        }
+
         if (currentRole === 'operator' && (adminOnlyPaths.includes(pathname) || trusteeOnlyPaths.includes(pathname))) {
           console.warn('[AUTH] Operator attempted to access restricted path:', pathname);
-          router.push('/');
+          router.push(roleDashboards.operator);
           return;
         }
 
         if (currentRole === 'trustee' && adminOnlyPaths.includes(pathname)) {
           console.warn('[AUTH] Trustee attempted to access restricted path:', pathname);
-          router.push('/');
+          router.push(roleDashboards.trustee);
           return;
         }
 
         if (pathname === '/login') {
           console.log('[AUTH] Token found on login page, redirecting to home');
-          router.push('/');
+          router.push(roleDashboards[currentRole] || '/');
           markAuthChecked();
         } else {
           markAuthChecked();

@@ -1,82 +1,120 @@
-# Tirtha Kshetra Digital Platform - Project Status
+﻿# Tirtha Kshetra Digital Platform - Project Status
 
 ## Current Development Phase
-Phase 4 - Frontend RBAC & Approval Workflow Foundation (COMPLETED)
+Phase R1 - Trustee Onboarding System (MIGRATED TO REAL PROJECT AND VERIFIED)
 
 ---
 
-## Phase 4 Accomplishments (Dynamic System Migration)
+## Active Project Path
+D:\Tirtha Kshetra Digital Platform
 
-### Dynamic Role-Based System
-- **Role-Based Sidebar**:
-  - Automatically filters navigation items based on user role.
-  - Roles: Admin (Full Access), Trustee (Management), Operator (Submissions).
-- **Frontend Route Protection**:
-  - Implemented strict route guards in `AppLayout.tsx`.
-  - Prevents URL manipulation for unauthorized access to restricted modules.
-- **Dynamic Dashboard**:
-  - Removed all mock data.
-  - Role-aware stats: Admin (Global), Trustee/Operator (Assigned Temple Metrics).
-  - Live charts populated from real database booking data.
-
-### Temple Assignment Foundation
-- **New Database Schema**: Added `temple_assignments` table.
-- **Assignment Management**:
-  - Created dedicated `/assignments` module for Super Admins.
-  - Supports linking Trustees and Operators to specific temples.
-- **Data Isolation**:
-  - Backend controllers (Temples, Stats, Approvals) now automatically filter data by staff assignments.
-
-### Approval Workflow System
-- **Operator -> Trustee -> Admin Workflow**:
-  - Operators can submit update requests (Aarti, Events, Media).
-  - Trustees can "Verify" (Trustee Approved) or Reject.
-  - Admins provide "Final Approval" or Reject.
-- **Approval UI**:
-  - Status-aware badges and role-based action buttons.
-  - Submission modal implemented for Operators.
+No active development should use Codex worktree paths. Previous Phase R1 changes were migrated into the real project folder on 2026-05-17.
 
 ---
 
-## Completed Features (Previous Phases)
+## Running Services
+- Backend API: http://localhost:5000
+- Admin Panel: http://localhost:3000/login
+- Expo / Mobile Metro: http://localhost:8081
 
-### RBAC Implementation (Phase 3)
-- **Standardized Middleware**:
-  - `verifyToken`: Unified JWT verification.
-  - `checkRole(roles)`: Role-based access logic.
-- **API Protection**:
-  - `adminOnly`, `trusteeOnly`, `operatorOnly` protections applied to all sensitive routes.
-
-### Admin Panel Stabilization (Phase 1)
-- **Session Stability**: Fixed browser-specific auth issues (Chrome 401, Edge localStorage).
-- **Safe Session Restoration**: Defensive parsing and runtime stability fixes.
+Environment keys verified:
+- Backend: PORT=5000
+- Admin Panel: NEXT_PUBLIC_API_URL=http://localhost:5000/api
+- Mobile: EXPO_PUBLIC_API_URL=http://localhost:5000/api
 
 ---
 
-## Current Objective
-Phase 4 (Approval Workflow System) completed. Both backend foundation and enterprise frontend visualization are fully implemented and verified. Moving towards Phase 5 (Advanced Temple Administration Modules).
+## Phase R1 Completed Features
+- Trustee enquiry / verification request submission.
+- Super Admin trustee application review API.
+- Trustee application status flow: pending, field_verification, approved, rejected.
+- Approved trustee account activation through users table.
+- Role redirect metadata from backend auth responses.
+- Staff login redirects:
+  - Super Admin -> /super-admin/dashboard
+  - Trustee -> /trustee/dashboard
+  - Operator -> /operator/dashboard
+- Admin panel trustee verification screen at /trustee-applications.
+- Role landing routes for Super Admin, Trustee, and Operator dashboards.
+- Sidebar item for Trustee Reviews, visible only to Super Admin.
+- Mobile Home trustee enquiry modal wired to dynamic API.
+- Backend startup hardened so missing Google OAuth env vars do not crash API startup.
+- Admin build hardened by removing network-dependent Google font fetching.
+- Lint/runtime fixes applied for real project verification.
 
 ---
 
-## Verification Checklist
-- [x] Sidebar filters correctly for Admin, Trustee, and Operator.
-- [x] Unauthorized routes (e.g., /users as Operator) redirect to Dashboard.
-- [x] Dashboard stats reflect assigned temples only for staff.
-- [x] Operator can submit approval requests via new Workflow Dashboard.
-- [x] Trustee can verify and Admin can finalize approval requests with visual feedback.
-- [x] **Super Admin approval queue visibility fixed (dedicated all-requests endpoint).**
-- [x] **Final Approval stage implemented and integrated with UI.**
-- [x] **Publish workflow operational (approved changes synced to live data).**
-- [x] **Full enterprise workflow verified end-to-end (Operator → Trustee → Admin → Live).**
-- [x] **Dynamic Temple Assignment Engine implemented (auto-trustee lookup).**
-- [x] **Trustee Visibility Hotfix applied (Trustees see only assigned requests).**
-- [x] **Operator Restriction enforced (Operators limited to assigned temples).**
-- [x] **Super Admin Assignment Panel implemented for dynamic mapping.**
-- [x] **Separate admin rejection flow implemented (Enterprise RBAC fix).**
-- [x] **Dynamic role-aware workflow actions completed (Trustee vs Admin reject).**
-- [x] **Full Enterprise E2E Testing Suite (backend/test-phase5a.js) passing.**
-- [x] **Phase 5A: Dynamic Aarti Management System completed.**
-- [x] **Workflow-integrated Aarti operations (Add/Edit/Delete) implemented.**
-- [x] **Enterprise soft-delete and RBAC protections enforced for Aarti data.**
-- [x] All backend and frontend tests passing.
-- [x] No regressions in Chrome or Edge.
+## Migrated / Modified Files
+- .gitignore
+- PROJECT_STATUS.md
+- backend/config/db.js
+- backend/config/passport.js
+- backend/controllers/authController.js
+- backend/controllers/trusteeApplicationController.js
+- backend/index.js
+- backend/initDb.js
+- backend/migrate_r1.js
+- backend/models/trusteeApplicationModel.js
+- backend/routes/trusteeApplications.js
+- admin-panel/eslint.config.mjs
+- admin-panel/src/app/layout.tsx
+- admin-panel/src/app/login/page.tsx
+- admin-panel/src/app/settings/page.tsx
+- admin-panel/src/app/super-admin/dashboard/page.tsx
+- admin-panel/src/app/trustee/dashboard/page.tsx
+- admin-panel/src/app/operator/dashboard/page.tsx
+- admin-panel/src/app/trustee-applications/page.tsx
+- admin-panel/src/components/layout/AppLayout.tsx
+- admin-panel/src/components/layout/Sidebar.tsx
+- admin-panel/src/lib/api.js
+- mobile/eslint.config.mjs
+- mobile/package.json
+- mobile/src/api/services.js
+- mobile/src/screens/DonationScreen.js
+- mobile/src/screens/HomeScreen.js
+- mobile/src/screens/StayBookingScreen.js
+
+Note: backend/controllers/statsController.js already had local modifications in the real project before migration and was not part of Phase R1 migration.
+
+---
+
+## Verification Completed From Real Project
+- npm install --legacy-peer-deps completed in backend, admin-panel, and mobile.
+- node backend/migrate_r1.js completed successfully.
+- node backend/test-rbac.js passed.
+- admin-panel npm run build passed.
+- admin-panel npm run lint completed with warnings only and 0 errors.
+- mobile npm run lint completed with warnings only and 0 errors.
+- Backend health check passed: GET http://localhost:5000/
+- Admin route check passed: GET http://localhost:3000/login
+- Expo route check passed: GET http://localhost:8081
+- API smoke test passed:
+  - Admin login and /super-admin/dashboard redirect metadata.
+  - Trustee login and /trustee/dashboard redirect metadata.
+  - Operator login and /operator/dashboard redirect metadata.
+  - Trustee enquiry submission.
+  - Super Admin trustee application list.
+  - Super Admin trustee application review.
+  - Existing temples API.
+  - Existing aarti API.
+  - Existing events API.
+  - Existing workflow all-requests API.
+
+---
+
+## Remaining Warnings / Notes
+- Admin and mobile lint still report non-blocking warnings from older code such as unused imports and hook dependency warnings.
+- npm audit reports existing dependency vulnerabilities; no forced audit fix was applied because that may introduce breaking dependency upgrades.
+- MySQL availability depends on local .env values. If DB connection fails, the existing backend mock fallback may be used for development.
+
+---
+
+## Next Phase Objective
+Begin Phase R2: multi-tenant isolation hardening.
+
+Priority tasks:
+1. Centralize tenant access checks for trustee/operator temple scope.
+2. Enforce trustee-only access to own temples/operators/content in query layer.
+3. Enforce operator-only access to assigned temples in all content modules.
+4. Add audit logging for trustee application review and emergency Super Admin override actions.
+5. Extend automated smoke tests for multi-tenant negative cases.

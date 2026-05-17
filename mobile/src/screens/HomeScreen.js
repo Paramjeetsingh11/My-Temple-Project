@@ -9,6 +9,7 @@ import {
   Pressable,
   RefreshControl,
   Modal,
+  TextInput,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -18,16 +19,15 @@ import {
   CalendarDays,
   HeartHandshake,
   Hotel,
-  Sun,
   Flame,
   X,
   Clock,
+  ShieldCheck,
 } from 'lucide-react-native';
 import { MotiView } from 'moti';
 import { Image as ExpoImage } from 'expo-image';
 import { COLORS } from '../utils/theme';
-import { LOADER_DELAY_MS } from '../config/demo';
-import { notificationService, templeService, authService } from '../api/services';
+import { notificationService, templeService, authService, trusteeApplicationService } from '../api/services';
 import HeroCarousel from '../components/HeroCarousel';
 
 import TempleCard from '../components/TempleCard';
@@ -122,12 +122,24 @@ const HomeScreen = ({ navigation }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showEvents, setShowEvents] = useState(false);
+  const [showTrusteeForm, setShowTrusteeForm] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [allEvents, setAllEvents] = useState([]);
   const [temples, setTemples] = useState([]);
   const [filteredTemples, setFilteredTemples] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [user, setUser] = useState(null);
+  const [trusteeForm, setTrusteeForm] = useState({
+    applicant_name: '',
+    email: '',
+    phone: '',
+    temple_name: '',
+    temple_location: '',
+    registration_number: '',
+    message: '',
+  });
+  const [trusteeSubmitting, setTrusteeSubmitting] = useState(false);
+  const [trusteeMessage, setTrusteeMessage] = useState('');
 
   const loadData = async () => {
     try {
@@ -170,8 +182,7 @@ const HomeScreen = ({ navigation }) => {
     { title: 'Donation',  icon: HeartHandshake,color: '#C9A227', onPress: () => navigation.navigate('Explore') },
     { title: 'Map View',  icon: MapPin,        color: '#0F766E', onPress: () => navigation.navigate('Map') },
     { title: 'Events',    icon: CalendarDays,  color: '#7C3AED', onPress: () => setShowEvents(true) },
-
-
+    { title: 'Trustee',   icon: ShieldCheck,   color: '#2563EB', onPress: () => setShowTrusteeForm(true) },
   ];
 
   const onRefresh = useCallback(async () => {
@@ -208,6 +219,33 @@ const HomeScreen = ({ navigation }) => {
       t.tag.toLowerCase().includes(query.toLowerCase())
     );
     setFilteredTemples(filtered);
+  };
+
+  const updateTrusteeField = (field, value) => {
+    setTrusteeForm((current) => ({ ...current, [field]: value }));
+  };
+
+  const submitTrusteeApplication = async () => {
+    setTrusteeSubmitting(true);
+    setTrusteeMessage('');
+    try {
+      await trusteeApplicationService.submit(trusteeForm);
+      setTrusteeMessage('Verification request submitted. Our platform team will contact you after review.');
+      setTrusteeForm({
+        applicant_name: '',
+        email: '',
+        phone: '',
+        temple_name: '',
+        temple_location: '',
+        registration_number: '',
+        message: '',
+      });
+    } catch (err) {
+      const message = err?.response?.data?.message || 'Unable to submit trustee request right now.';
+      setTrusteeMessage(message);
+    } finally {
+      setTrusteeSubmitting(false);
+    }
   };
 
   return (
@@ -321,7 +359,7 @@ const HomeScreen = ({ navigation }) => {
             title="Quick Actions"
             subtitle="Most-used pilgrimage flows"
           />
-          <View className="flex-row justify-between">
+          <View className="flex-row flex-wrap justify-between">
             {quickActions.map((item, index) => (
               <QuickAction
                 key={item.title}
@@ -443,6 +481,64 @@ const HomeScreen = ({ navigation }) => {
               ))}
               <View className="h-6" />
               <AnimatedButton title="Explore More Temples" onPress={() => { setShowEvents(false); navigation.navigate('Explore'); }} variant="primary" />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Trustee Enquiry Modal */}
+      <Modal visible={showTrusteeForm} animationType="slide" transparent>
+        <View className="flex-1 bg-black/50 justify-end">
+          <View className="bg-white rounded-t-[40px] p-7 max-h-[88%]">
+            <View className="flex-row justify-between items-center mb-5">
+              <View>
+                <Text className="text-2xl font-bold text-dark">Trustee Enquiry</Text>
+                <Text className="text-gray-400 text-sm mt-0.5">Submit details for Super Admin verification</Text>
+              </View>
+              <Pressable onPress={() => setShowTrusteeForm(false)} className="p-2 bg-gray-100 rounded-full">
+                <X size={20} color={COLORS.dark} />
+              </Pressable>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {[
+                ['applicant_name', 'Applicant name'],
+                ['email', 'Email address'],
+                ['phone', 'Phone number'],
+                ['temple_name', 'Temple name'],
+                ['temple_location', 'Temple location'],
+                ['registration_number', 'Trust registration number'],
+              ].map(([field, placeholder]) => (
+                <TextInput
+                  key={field}
+                  value={trusteeForm[field]}
+                  onChangeText={(value) => updateTrusteeField(field, value)}
+                  placeholder={placeholder}
+                  keyboardType={field === 'email' ? 'email-address' : field === 'phone' ? 'phone-pad' : 'default'}
+                  autoCapitalize={field === 'email' ? 'none' : 'words'}
+                  className="bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 mb-3 text-dark"
+                  placeholderTextColor="#9CA3AF"
+                />
+              ))}
+              <TextInput
+                value={trusteeForm.message}
+                onChangeText={(value) => updateTrusteeField('message', value)}
+                placeholder="Additional verification details"
+                multiline
+                numberOfLines={4}
+                className="bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 mb-3 text-dark min-h-[110px]"
+                placeholderTextColor="#9CA3AF"
+                textAlignVertical="top"
+              />
+              {!!trusteeMessage && (
+                <Text className="text-sm text-gray-600 mb-4 leading-5">{trusteeMessage}</Text>
+              )}
+              <AnimatedButton
+                title={trusteeSubmitting ? 'Submitting...' : 'Submit Verification Request'}
+                onPress={submitTrusteeApplication}
+                variant="primary"
+              />
+              <View className="h-6" />
             </ScrollView>
           </View>
         </View>

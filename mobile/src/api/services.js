@@ -80,6 +80,13 @@ export const notificationService = {
   }
 };
 
+export const trusteeApplicationService = {
+  submit: async (payload) => {
+    const response = await apiClient.post('/trustee-applications', payload);
+    return response.data;
+  }
+};
+
 export const authService = {
   register: async (name, email, password) => {
     const response = await apiClient.post('/auth/register', { name, email, password });

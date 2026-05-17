@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -36,7 +36,7 @@ export default function SettingsPage() {
               <Globe className="h-5 w-5 text-orange-600" />
               <CardTitle>General Configuration</CardTitle>
             </div>
-            <CardDescription>Manage your platform's public identity and local settings.</CardDescription>
+            <CardDescription>Manage your platform&apos;s public identity and local settings.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
@@ -51,7 +51,7 @@ export default function SettingsPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="currency">Default Currency</Label>
-              <Input id="currency" defaultValue="INR (₹)" disabled />
+              <Input id="currency" defaultValue="INR (â‚¹)" disabled />
             </div>
           </CardContent>
         </Card>
@@ -130,3 +130,4 @@ export default function SettingsPage() {
     </div>
   );
 }
+

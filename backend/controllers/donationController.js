@@ -21,8 +21,11 @@ exports.getAllDonations = async (req, res, next) => {
     let conditions = [];
 
     // Role-based filtering
-    if (role === 'trustee' || role === 'operator') {
-      conditions.push('d.temple_id IN (SELECT temple_id FROM temple_assignments WHERE user_id = ?)');
+    if (role === 'trustee') {
+      conditions.push('d.temple_id IN (SELECT temple_id FROM trustee_temples WHERE trustee_id = ? AND ownership_status = "active")');
+      params.push(userId);
+    } else if (role === 'operator') {
+      conditions.push('d.temple_id IN (SELECT temple_id FROM operator_assignments WHERE operator_id = ? AND status = "active")');
       params.push(userId);
     } else if (role === 'user') {
       conditions.push('d.user_id = ?');

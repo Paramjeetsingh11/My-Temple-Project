@@ -15,7 +15,7 @@ router.get('/:id/rooms', templeController.getRoomsByTemple);
 // Protected routes
 router.post('/', 
   verifyToken, 
-  authorizeRoles('SUPER_ADMIN', 'TRUSTEE'), 
+  authorizeRoles('TRUSTEE'), 
   [
     body('name').notEmpty().withMessage('Name is required'),
     body('location').notEmpty().withMessage('Location is required')
@@ -24,9 +24,8 @@ router.post('/',
   templeController.createTemple
 );
 
-router.put('/:id', verifyToken, authorizeRoles('SUPER_ADMIN', 'TRUSTEE'), templeController.updateTemple);
+router.put('/:id', verifyToken, authorizeRoles('TRUSTEE'), templeController.updateTemple);
 
-// Media upload (OPERATOR + Above)
-router.post('/:id/media', verifyToken, authorizeRoles('SUPER_ADMIN', 'TRUSTEE', 'OPERATOR'), upload.single('image'), templeController.uploadTempleMedia);
+router.post('/:id/media', verifyToken, authorizeRoles('TRUSTEE'), upload.single('image'), templeController.uploadTempleMedia);
 
 module.exports = router;

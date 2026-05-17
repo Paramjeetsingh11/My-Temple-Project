@@ -84,6 +84,19 @@ export const api = {
     return data;
   },
 
+  getRoleRedirectPath: (role) => {
+    switch (role) {
+      case 'admin':
+        return '/super-admin/dashboard';
+      case 'trustee':
+        return '/trustee/dashboard';
+      case 'operator':
+        return '/operator/dashboard';
+      default:
+        return '/login';
+    }
+  },
+
   getStats: () => fetchWithAuth('/stats'),
   getTemples: () => fetchWithAuth('/temples'),
   getApprovals: () => fetchWithAuth('/approvals'),
@@ -124,16 +137,29 @@ export const api = {
     body: JSON.stringify(data)
   }),
 
-  // Assignments
-  getAssignments: () => fetchWithAuth('/assignments'),
-  createAssignment: (data) => fetchWithAuth('/assignments', {
+  // R2 Trustee-owned operator management
+  getTrusteeTemples: () => fetchWithAuth('/trustee/temples'),
+  getTrusteeOperators: () => fetchWithAuth('/trustee/operators'),
+  getAvailableOperators: () => fetchWithAuth('/trustee/available-operators'),
+  assignTrusteeOperator: (data) => fetchWithAuth('/trustee/operators', {
     method: 'POST',
     body: JSON.stringify(data)
   }),
-  removeAssignment: (id) => fetchWithAuth(`/assignments/${id}`, {
+  removeTrusteeOperator: (id) => fetchWithAuth(`/trustee/operators/${id}`, {
     method: 'DELETE'
   }),
-  getMyAssignments: () => fetchWithAuth('/assignments/my'),
+  getOperatorTemples: () => fetchWithAuth('/operator/temples'),
+
+  // Trustee onboarding
+  submitTrusteeApplication: (data) => fetchWithAuth('/trustee-applications', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  getTrusteeApplications: () => fetchWithAuth('/trustee-applications'),
+  reviewTrusteeApplication: (id, data) => fetchWithAuth(`/trustee-applications/${id}/review`, {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  }),
 
   addAarti: (data) => fetchWithAuth('/aarti', {
     method: 'POST',
@@ -164,37 +190,25 @@ export const api = {
   },
 
   // Enterprise Workflow (Phase 4A)
-  submitWorkflowRequest: (data) => fetchWithAuth('/workflow/request', {
+  submitWorkflowRequest: (data) => fetchWithAuth('/content-submissions', {
     method: 'POST',
     body: JSON.stringify(data)
   }),
 
-  getMyWorkflowRequests: () => fetchWithAuth('/workflow/my-requests'),
-  getWorkflowReviewQueue: () => fetchWithAuth('/workflow/review-queue'),
-  getAllWorkflowRequests: () => fetchWithAuth('/workflow/all'),
-  getWorkflowAuditLog: () => fetchWithAuth('/workflow/audit-log'),
+  getMyWorkflowRequests: () => fetchWithAuth('/content-submissions/mine'),
+  getWorkflowReviewQueue: () => fetchWithAuth('/content-submissions/review-queue'),
+  getAllWorkflowRequests: () => fetchWithAuth('/content-submissions/all'),
+  getWorkflowAuditLog: () => fetchWithAuth('/content-submissions/audit-log'),
 
-  trusteeApproveWorkflow: (id, remarks) => fetchWithAuth(`/workflow/trustee-approve/${id}`, {
+  trusteeApproveWorkflow: (id, remarks) => fetchWithAuth(`/content-submissions/${id}/approve-publish`, {
     method: 'PUT',
     body: JSON.stringify({ remarks })
   }),
 
-  trusteeRejectWorkflow: (id, reason) => fetchWithAuth(`/workflow/trustee-reject/${id}`, {
+  trusteeRejectWorkflow: (id, reason) => fetchWithAuth(`/content-submissions/${id}/reject`, {
     method: 'PUT',
     body: JSON.stringify({ reason })
   }),
 
-  adminApproveWorkflow: (id, remarks) => fetchWithAuth(`/workflow/admin-approve/${id}`, {
-    method: 'PUT',
-    body: JSON.stringify({ remarks })
-  }),
-
-  adminRejectWorkflow: (id, reason) => fetchWithAuth(`/workflow/admin-reject/${id}`, {
-    method: 'PUT',
-    body: JSON.stringify({ reason })
-  }),
-
-  publishWorkflow: (id) => fetchWithAuth(`/workflow/publish/${id}`, {
-    method: 'PUT'
-  })
+  getPlatformAuditLog: () => fetchWithAuth('/content-submissions/audit-log')
 };

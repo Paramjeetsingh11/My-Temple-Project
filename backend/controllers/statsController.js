@@ -6,10 +6,12 @@ exports.getStats = async (req, res, next) => {
     
     let templeFilter = '';
     let params = [];
-
-    // Role-based filtering (admin sees all, trustee/operator see assigned)
+    
     if (role === 'trustee' || role === 'operator') {
-      const [assignments] = await db.query('SELECT temple_id FROM temple_assignments WHERE user_id = ?', [userId]);
+      const assignmentQuery = role === 'trustee'
+        ? 'SELECT temple_id FROM trustee_temples WHERE trustee_id = ? AND ownership_status = "active"'
+        : 'SELECT temple_id FROM operator_assignments WHERE operator_id = ? AND status = "active"';
+      const [assignments] = await db.query(assignmentQuery, [userId]);
       const templeIds = assignments.map(a => a.temple_id);
       
       if (templeIds.length > 0) {

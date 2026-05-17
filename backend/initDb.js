@@ -11,7 +11,7 @@ async function init() {
 
     console.log('Cleaning existing tables...');
     await db.query('SET FOREIGN_KEY_CHECKS = 0');
-    await db.query('DROP TABLE IF EXISTS favorites, notifications, approvals, donations, bookings, rooms, events, aarti_schedule, temples, users, otps');
+    await db.query('DROP TABLE IF EXISTS approval_actions, published_content_versions, content_submissions, media_assets, content_sections, operator_assignments, operator_profiles, trustee_temples, trustee_profiles, audit_logs, trustee_applications, favorites, notifications, approvals, donations, bookings, rooms, events, aarti_schedules, aarti_schedule, temples, users, otps');
     await db.query('SET FOREIGN_KEY_CHECKS = 1');
 
     console.log('Creating tables...');
@@ -46,6 +46,30 @@ async function init() {
       )
     `);
 
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS trustee_applications (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        applicant_name VARCHAR(255) NOT NULL,
+        email VARCHAR(255) NOT NULL,
+        phone VARCHAR(50) NOT NULL,
+        temple_name VARCHAR(255) NOT NULL,
+        temple_location VARCHAR(255) NOT NULL,
+        registration_number VARCHAR(255),
+        message TEXT,
+        status ENUM('pending', 'field_verification', 'approved', 'rejected') DEFAULT 'pending',
+        review_notes TEXT,
+        reviewed_by INT,
+        reviewed_at TIMESTAMP NULL,
+        activated_user_id INT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_trustee_applications_email (email),
+        INDEX idx_trustee_applications_status (status),
+        FOREIGN KEY (reviewed_by) REFERENCES users(id) ON DELETE SET NULL,
+        FOREIGN KEY (activated_user_id) REFERENCES users(id) ON DELETE SET NULL
+      )
+    `);
+
 
     await db.query(`
       CREATE TABLE IF NOT EXISTS temples (
@@ -61,8 +85,78 @@ async function init() {
         timings VARCHAR(255) DEFAULT '06:00 AM - 09:00 PM',
         tag VARCHAR(100) DEFAULT 'Spiritual',
         created_by INT,
+        trustee_id INT,
+        published_by INT,
+        published_at TIMESTAMP NULL,
+        status ENUM('draft', 'pending_review', 'published', 'archived') DEFAULT 'published',
+        visibility ENUM('public', 'private') DEFAULT 'public',
+        last_reviewed_at TIMESTAMP NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+        FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+        FOREIGN KEY (trustee_id) REFERENCES users(id) ON DELETE SET NULL,
+        FOREIGN KEY (published_by) REFERENCES users(id) ON DELETE SET NULL
+      )
+    `);
+
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS trustee_profiles (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL UNIQUE,
+        application_id INT,
+        verification_status ENUM('pending', 'field_verification', 'verified', 'rejected') DEFAULT 'pending',
+        organization_name VARCHAR(255),
+        contact_phone VARCHAR(50),
+        address TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (application_id) REFERENCES trustee_applications(id) ON DELETE SET NULL
+      )
+    `);
+
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS trustee_temples (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        trustee_id INT NOT NULL,
+        temple_id INT NOT NULL,
+        ownership_status ENUM('active', 'suspended', 'transferred') DEFAULT 'active',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY trustee_temple_unique (trustee_id, temple_id),
+        FOREIGN KEY (trustee_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (temple_id) REFERENCES temples(id) ON DELETE CASCADE
+      )
+    `);
+
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS operator_profiles (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL UNIQUE,
+        trustee_id INT NOT NULL,
+        status ENUM('active', 'inactive', 'removed') DEFAULT 'active',
+        invited_by INT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (trustee_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (invited_by) REFERENCES users(id) ON DELETE SET NULL
+      )
+    `);
+
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS operator_assignments (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        trustee_id INT NOT NULL,
+        operator_id INT NOT NULL,
+        temple_id INT NOT NULL,
+        status ENUM('active', 'inactive', 'removed') DEFAULT 'active',
+        assigned_by INT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY operator_temple_unique (operator_id, temple_id),
+        FOREIGN KEY (trustee_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (operator_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (temple_id) REFERENCES temples(id) ON DELETE CASCADE,
+        FOREIGN KEY (assigned_by) REFERENCES users(id) ON DELETE SET NULL
       )
     `);
 
@@ -150,6 +244,21 @@ async function init() {
         is_read BOOLEAN DEFAULT FALSE,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `);
+
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS audit_logs (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT,
+        action VARCHAR(255) NOT NULL,
+        entity_type VARCHAR(100),
+        entity_id INT,
+        metadata JSON,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_audit_logs_user (user_id),
+        INDEX idx_audit_logs_entity (entity_type, entity_id),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
       )
     `);
 

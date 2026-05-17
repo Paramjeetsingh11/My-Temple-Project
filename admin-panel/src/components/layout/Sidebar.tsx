@@ -13,20 +13,42 @@ import {
   Users, 
   Settings,
   Clock,
-  Zap
+  Zap,
+  ShieldCheck,
+  BarChart3,
+  FileClock,
+  Siren,
+  Images,
+  Send
 } from 'lucide-react';
 
 const navItems = [
-  { name: 'Dashboard', href: '/', icon: LayoutDashboard, roles: ['admin', 'trustee', 'operator'] },
-  { name: 'Temples', href: '/temples', icon: Building2, roles: ['admin', 'trustee', 'operator'] },
-  { name: 'Approvals', href: '/approvals', icon: CheckSquare, roles: ['admin', 'trustee', 'operator'] },
-  { name: 'Bookings', href: '/bookings', icon: Calendar, roles: ['admin', 'trustee'] },
-  { name: 'Donations', href: '/donations', icon: Heart, roles: ['admin', 'trustee'] },
-  { name: 'Aarti', href: '/aarti', icon: Clock, roles: ['admin', 'trustee', 'operator'] },
-  { name: 'Events', href: '/events', icon: Zap, roles: ['admin', 'trustee', 'operator'] },
-  { name: 'Users', href: '/users', icon: Users, roles: ['admin'] },
-  { name: 'Assignments', href: '/assignments', icon: Users, roles: ['admin'] },
+  { name: 'Dashboard', href: '/super-admin/dashboard', icon: LayoutDashboard, roles: ['admin'] },
+  { name: 'Trustee Reviews', href: '/trustee-applications', icon: ShieldCheck, roles: ['admin'] },
+  { name: 'Trustees', href: '/users', icon: Users, roles: ['admin'] },
+  { name: 'Platform Analytics', href: '/super-admin/dashboard', icon: BarChart3, roles: ['admin'] },
+  { name: 'Audit Logs', href: '/approvals', icon: FileClock, roles: ['admin'] },
+  { name: 'Emergency Access', href: '/settings', icon: Siren, roles: ['admin'] },
   { name: 'Settings', href: '/settings', icon: Settings, roles: ['admin'] },
+
+  { name: 'Dashboard', href: '/trustee/dashboard', icon: LayoutDashboard, roles: ['trustee'] },
+  { name: 'My Temples', href: '/temples', icon: Building2, roles: ['trustee'] },
+  { name: 'Operators', href: '/operators', icon: Users, roles: ['trustee'] },
+  { name: 'Pending Approvals', href: '/approvals', icon: CheckSquare, roles: ['trustee'] },
+  { name: 'Published Content', href: '/approvals?status=PUBLISHED', icon: FileClock, roles: ['trustee'] },
+  { name: 'Aarti', href: '/aarti', icon: Clock, roles: ['trustee'] },
+  { name: 'Events', href: '/events', icon: Zap, roles: ['trustee'] },
+  { name: 'Donations', href: '/donations', icon: Heart, roles: ['trustee'] },
+  { name: 'Temple Content', href: '/temples', icon: Building2, roles: ['trustee'] },
+  { name: 'Media Gallery', href: '/temples', icon: Images, roles: ['trustee'] },
+  { name: 'Settings', href: '/settings', icon: Settings, roles: ['trustee'] },
+
+  { name: 'Dashboard', href: '/operator/dashboard', icon: LayoutDashboard, roles: ['operator'] },
+  { name: 'My Assigned Temples', href: '/temples', icon: Building2, roles: ['operator'] },
+  { name: 'Submit Temple Update', href: '/approvals', icon: Send, roles: ['operator'] },
+  { name: 'Submit Aarti', href: '/aarti', icon: Clock, roles: ['operator'] },
+  { name: 'Submit Event', href: '/events', icon: Zap, roles: ['operator'] },
+  { name: 'My Requests', href: '/approvals', icon: FileClock, roles: ['operator'] },
 ];
 
 export function Sidebar() {
@@ -46,7 +68,7 @@ export function Sidebar() {
     <div className="w-64 bg-white border-r min-h-screen flex flex-col hidden md:flex">
       <div className="p-6">
         <h1 className="text-2xl font-bold text-orange-600">Tirtha Kshetra</h1>
-        <p className="text-sm text-gray-500">Admin Portal</p>
+        <p className="text-sm text-gray-500">Temple Platform</p>
       </div>
       <nav className="flex-1 px-4 space-y-2">
         {!isSessionRestored && (

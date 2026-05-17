@@ -8,6 +8,13 @@ class ApprovalWorkflowModel {
        VALUES (?, ?, ?, ?, ?, 'PENDING')`,
       [request_type, temple_id, submitted_by, JSON.stringify(payload_json), assigned_trustee_id]
     );
+
+    await db.query(
+      `INSERT INTO content_submissions (request_id, trustee_id, operator_id, temple_id, content_type, payload_json, status)
+       VALUES (?, ?, ?, ?, ?, ?, 'PENDING')`,
+      [result.insertId, assigned_trustee_id, submitted_by, temple_id, request_type, JSON.stringify(payload_json)]
+    ).catch(() => {});
+
     return result.insertId;
   }
 
@@ -83,6 +90,12 @@ class ApprovalWorkflowModel {
        VALUES (?, ?, ?, ?, ?, ?)`,
       [request_id, action_by, action, previous_status, new_status, remarks]
     );
+
+    await db.query(
+      `INSERT INTO approval_actions (request_id, action_by, action, previous_status, new_status, remarks)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [request_id, action_by, action, previous_status, new_status, remarks]
+    ).catch(() => {});
   }
 
   static async getAuditLogs() {

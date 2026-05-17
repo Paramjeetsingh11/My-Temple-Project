@@ -47,7 +47,8 @@
   },
   "private": true,
   "devDependencies": {
-    "babel-preset-expo": "~54.0.10"
+    "babel-preset-expo": "~54.0.10",
+    "typescript": "^6.0.3"
   },
   "overrides": {
     "react": "19.1.0",

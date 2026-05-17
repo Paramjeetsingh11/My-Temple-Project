@@ -35,6 +35,7 @@ const MOCK_DATA = {
   approvals: [
     { id: 1, temple_id: 1, update_type: 'Profile Update', description: 'Updating temple contact info.', status: 'pending', submitted_by: 3, created_at: new Date() }
   ],
+  trustee_applications: [],
   notifications: []
 };
 
@@ -47,9 +48,35 @@ const mockDb = {
         return [user ? [user] : [], []];
     }
 
+    if (s.includes('select id, role from users where email = ?')) {
+        const user = MOCK_DATA.users.find(u => u.email === params[0]);
+        return [user ? [{ id: user.id, role: user.role }] : [], []];
+    }
+
+    if (s.includes('insert into users')) {
+        const newUser = {
+            id: MOCK_DATA.users.length + 1,
+            name: params[0],
+            email: params[1],
+            password: params[2],
+            role: params[3] || 'user',
+            is_verified: true,
+            created_at: new Date()
+        };
+        MOCK_DATA.users.push(newUser);
+        return [{ insertId: newUser.id }, []];
+    }
+
     if (s.includes('update users set')) {
         let userId;
-        if (s.includes('name = ?, email = ?, role = ?, status = ?')) {
+        if (s.includes('role = ?, is_verified = true where id = ?')) {
+            userId = params[1];
+            const user = MOCK_DATA.users.find(u => u.id == userId);
+            if (user) {
+                user.role = params[0];
+                user.is_verified = true;
+            }
+        } else if (s.includes('name = ?, email = ?, role = ?, status = ?')) {
             userId = params[4];
             const user = MOCK_DATA.users.find(u => u.id == userId);
             if (user) {
@@ -67,6 +94,49 @@ const mockDb = {
             }
         }
         return [{ affectedRows: 1 }, []];
+    }
+
+    if (s.includes('insert into trustee_applications')) {
+        const newApplication = {
+            id: MOCK_DATA.trustee_applications.length + 1,
+            applicant_name: params[0],
+            email: params[1],
+            phone: params[2],
+            temple_name: params[3],
+            temple_location: params[4],
+            registration_number: params[5],
+            message: params[6],
+            status: 'pending',
+            created_at: new Date()
+        };
+        MOCK_DATA.trustee_applications.push(newApplication);
+        return [{ insertId: newApplication.id }, []];
+    }
+
+    if (s.includes('from trustee_applications where email = ?')) {
+        const rows = MOCK_DATA.trustee_applications.filter(a => a.email === params[0]);
+        return [rows.slice(-1), []];
+    }
+
+    if (s.includes('from trustee_applications where id = ?')) {
+        const application = MOCK_DATA.trustee_applications.find(a => a.id == params[0]);
+        return [application ? [application] : [], []];
+    }
+
+    if (s.includes('from trustee_applications')) {
+        return [MOCK_DATA.trustee_applications, []];
+    }
+
+    if (s.includes('update trustee_applications')) {
+        const application = MOCK_DATA.trustee_applications.find(a => a.id == params[4]);
+        if (application) {
+            application.status = params[0];
+            application.review_notes = params[1];
+            application.reviewed_by = params[2];
+            application.activated_user_id = params[3] || application.activated_user_id;
+            application.reviewed_at = new Date();
+        }
+        return [{ affectedRows: application ? 1 : 0 }, []];
     }
 
     if (s.includes('insert into temples')) {
