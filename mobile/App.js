@@ -11,7 +11,11 @@ const linking = {
   prefixes: [ExpoLinking.createURL('/'), 'tirthakshetra://'],
   config: {
     screens: {
-      Splash: '',
+      Landing: '',
+      About: 'about',
+      Contact: 'contact',
+      BecomeTrustee: 'become-trustee',
+      Splash: 'splash',
       Login: 'login',
       Register: 'register',
       VerifyOtp: 'verify-otp',
@@ -30,6 +34,9 @@ const linking = {
       Donation: 'donations',
       TempleDetail: 'temples/:id',
       Map: 'map',
+      TrusteeDashboard: 'trustee/dashboard',
+      OperatorDashboard: 'operator/dashboard',
+      SuperAdminDashboard: 'super-admin/dashboard',
     },
   },
 };

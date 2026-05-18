@@ -118,3 +118,68 @@ Priority tasks:
 3. Enforce operator-only access to assigned temples in all content modules.
 4. Add audit logging for trustee application review and emergency Super Admin override actions.
 5. Extend automated smoke tests for multi-tenant negative cases.
+
+---
+
+## 2026-05-18 - Unified Public Landing + Common Auth Step 1
+
+### Implemented
+- Added a modern responsive Expo Web compatible public landing page at `/`.
+- Added public informational routes:
+  - `/about`
+  - `/contact`
+  - `/become-trustee`
+- Added a public trustee verification request form on `/become-trustee` using the existing trustee application API.
+- Converted the Expo web root from splash-first to landing-first while preserving the existing `Splash` screen at `/splash`.
+- Integrated the existing mobile login screen into the unified common login flow at `/login`.
+- Added role-aware post-login routing:
+  - Devotee/User -> `/app/home`
+  - Trustee -> `/trustee/dashboard`
+  - Operator -> `/operator/dashboard`
+  - Super Admin/Admin -> `/super-admin/dashboard`
+- Added staff dashboard bridge routing from Expo Web to the existing admin panel dashboard host.
+- Added protected-route guards for devotee app screens and staff dashboard paths.
+
+### Routes Added / Updated
+- `/` -> Public landing page
+- `/about` -> Public about page
+- `/contact` -> Public contact page
+- `/become-trustee` -> Public trustee onboarding request
+- `/login` -> Common login for all roles
+- `/app/home`, `/app/explore`, `/app/bookings`, `/app/profile` -> protected devotee tabs
+- `/trustee/dashboard`, `/operator/dashboard`, `/super-admin/dashboard` -> protected staff dashboard bridge routes
+
+### Old Architecture Removed / Neglected
+- The old splash-first public entry was replaced by the new public landing page.
+- Successful login no longer blindly redirects every role into devotee `MainTabs`.
+- Duplicate post-login redirect logic in OTP, Google, and auth-success flows was centralized through role-aware routing.
+- Existing backend authentication, APIs, role metadata, trustee approval workflow, operator workflow, and super admin dashboards were preserved.
+
+### Current Auth Flow
+Landing Page -> Common Login/Register -> Backend Auth -> Role Detection -> Automatic Redirect.
+
+Unauthenticated access to `/app/*`, `/trustee/*`, `/operator/*`, and `/super-admin/*` redirects to `/login`.
+
+### Landing Page Status
+- Public-only marketing/previews are implemented.
+- Devotee features are not exposed publicly beyond previews and login CTAs.
+- Header, hero, platform introduction, featured temples preview, live aarti preview, events preview, why-use-platform, trustee CTA, and footer are implemented.
+- Mobile-first responsive layout verified through Expo Web bundling and route checks.
+
+### Verification Completed
+- `npm run lint` in `mobile` passed with 0 errors and existing warnings only.
+- `npx expo export --platform web` passed.
+- `npm test` in `mobile` passed with 0 errors and existing warnings only.
+- Expo Web dev server started successfully after allowing Expo CLI network startup checks.
+- Browser route checks passed for:
+  - `/`
+  - `/login`
+  - `/about`
+  - `/become-trustee`
+  - unauthenticated `/app/home` -> `/login`
+  - unauthenticated `/trustee/dashboard` -> `/login`
+
+### Remaining Pending Tasks
+- Clean up older lint warnings in existing screens when a dedicated cleanup pass is scheduled.
+- Verify real credential login redirects against a running backend/database seed for each role.
+- Add deeper automated navigation tests once a route test harness is added to the Expo app.

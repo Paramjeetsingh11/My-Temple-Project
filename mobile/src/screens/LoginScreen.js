@@ -13,6 +13,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session';
 import * as ExpoLinking from 'expo-linking';
 import { GOOGLE_WEB_CLIENT_ID, getExpoAuthProxyUrl, getNativeRedirectUri } from '../config';
+import { redirectAfterAuth } from '../utils/authRouting';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -93,7 +94,7 @@ const LoginScreen = ({ navigation }) => {
       
       showMsg("Login successful!", "success");
       setTimeout(() => {
-        navigation.replace('MainTabs');
+        redirectAfterAuth(navigation, authData.user);
       }, 1000);
     } catch (err) {
       showMsg(err.response?.data?.error || "Verification failed", "error");
@@ -179,7 +180,7 @@ const LoginScreen = ({ navigation }) => {
             
             showMsg("Login successful!", "success");
             setTimeout(() => {
-              navigation.replace('MainTabs');
+              redirectAfterAuth(navigation, user);
             }, 1000);
           } else {
             showMsg("Google did not return an identity token", "error");
@@ -246,7 +247,7 @@ const LoginScreen = ({ navigation }) => {
                   {otpSent ? "Verify Code" : (showEmailLogin ? "Welcome Back" : "Sign In")}
                 </Text>
                 <Text className="text-gray-500 mt-1 text-center font-medium">
-                  {otpSent ? `Enter the 6-digit code sent to\n${email}` : "Explore the sacred shrines"}
+                  {otpSent ? `Enter the 6-digit code sent to\n${email}` : "One secure login for every role"}
                 </Text>
               </MotiView>
 

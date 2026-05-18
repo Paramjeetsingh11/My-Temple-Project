@@ -47,6 +47,18 @@ export const getApiUrl = () => {
   return 'http://localhost:5000/api';
 };
 
+export const getAdminPanelUrl = () => {
+  if (process.env.EXPO_PUBLIC_ADMIN_URL) return process.env.EXPO_PUBLIC_ADMIN_URL.replace(/\/$/, '');
+
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const { protocol, hostname, port } = window.location;
+    if (port === '8081' || port === '19006') return `${protocol}//${hostname}:3000`;
+    return `${protocol}//${window.location.host}`;
+  }
+
+  return 'http://localhost:3000';
+};
+
 export const getExpoAuthProxyUrl = (AuthSession, configuredProxyUrl) => {
   if (configuredProxyUrl) return configuredProxyUrl.replace(/\/$/, '');
   if (EXPO_AUTH_PROXY_URL) return EXPO_AUTH_PROXY_URL.replace(/\/$/, '');

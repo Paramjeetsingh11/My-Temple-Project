@@ -6,6 +6,7 @@ import { COLORS } from '../utils/theme';
 import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../api/client';
+import { redirectAfterAuth } from '../utils/authRouting';
 
 const SplashScreen = ({ navigation }) => {
   useEffect(() => {
@@ -14,13 +15,13 @@ const SplashScreen = ({ navigation }) => {
         const token = await AsyncStorage.getItem('token');
         if (token) {
           apiClient.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-          await apiClient.get('/auth/me');
-          navigation.replace('MainTabs');
+          const response = await apiClient.get('/auth/me');
+          redirectAfterAuth(navigation, response.data);
         } else {
-          navigation.replace('Login');
+          navigation.replace('Landing');
         }
       } catch (_err) {
-        navigation.replace('Login');
+        navigation.replace('Landing');
       }
     };
 
