@@ -11,25 +11,33 @@ import { ShieldCheck, Search, UserCheck, XCircle, ClipboardCheck } from 'lucide-
 
 type TrusteeApplication = {
   id: number;
-  applicant_name: string;
+  applicant_name?: string;
+  fullName?: string;
   email: string;
   phone: string;
-  temple_name: string;
-  temple_location: string;
+  temple_name?: string;
+  templeName?: string;
+  temple_location?: string;
+  templeLocation?: string;
   registration_number?: string;
+  governmentId?: string;
   message?: string;
-  status: 'pending' | 'field_verification' | 'approved' | 'rejected';
+  description?: string;
+  status: string;
   review_notes?: string;
+  rejectionReason?: string;
   reviewed_by_name?: string;
   activated_user_id?: number;
-  created_at: string;
+  created_at?: string;
+  submittedAt?: string;
 };
 
-const statusTone: Record<TrusteeApplication['status'], string> = {
+const statusTone: Record<string, string> = {
   pending: 'bg-amber-50 text-amber-700 border-amber-200',
   field_verification: 'bg-blue-50 text-blue-700 border-blue-200',
   approved: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   rejected: 'bg-red-50 text-red-700 border-red-200',
+  suspended: 'bg-gray-50 text-gray-700 border-gray-200',
 };
 
 export default function TrusteeApplicationsPage() {
@@ -82,10 +90,12 @@ export default function TrusteeApplicationsPage() {
   const filteredApplications = applications.filter((application) => {
     const value = query.toLowerCase();
     return (
-      application.applicant_name.toLowerCase().includes(value) ||
-      application.email.toLowerCase().includes(value) ||
-      application.temple_name.toLowerCase().includes(value) ||
-      application.temple_location.toLowerCase().includes(value)
+      (application.applicant_name || application.fullName || '').toLowerCase().includes(value) ||
+      (application.email || '').toLowerCase().includes(value) ||
+      (application.temple_name || application.templeName || '').toLowerCase().includes(value) ||
+      (application.temple_location || application.templeLocation || '').toLowerCase().includes(value) ||
+      (application.message || application.description || '').toLowerCase().includes(value) ||
+      (application.review_notes || application.rejectionReason || '').toLowerCase().includes(value)
     );
   });
 
@@ -118,82 +128,88 @@ export default function TrusteeApplicationsPage() {
             </CardContent>
           </Card>
         ) : (
-          filteredApplications.map((application) => (
-            <Card key={application.id} className="border-gray-200">
-              <CardHeader className="pb-3">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <CardTitle className="text-lg">{application.temple_name}</CardTitle>
-                    <p className="text-sm text-gray-500 mt-1">{application.temple_location}</p>
-                  </div>
-                  <Badge className={`capitalize border ${statusTone[application.status]}`}>
-                    {application.status.replace('_', ' ')}
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-                  <div>
-                    <p className="text-gray-400">Applicant</p>
-                    <p className="font-medium text-gray-900">{application.applicant_name}</p>
-                  </div>
-                  <div>
-                    <p className="text-gray-400">Contact</p>
-                    <p className="font-medium text-gray-900">{application.email}</p>
-                    <p className="text-gray-500">{application.phone}</p>
-                  </div>
-                  <div>
-                    <p className="text-gray-400">Registration</p>
-                    <p className="font-medium text-gray-900">{application.registration_number || 'Not provided'}</p>
-                  </div>
-                  <div>
-                    <p className="text-gray-400">Submitted</p>
-                    <p className="font-medium text-gray-900">{new Date(application.created_at).toLocaleDateString()}</p>
-                  </div>
-                </div>
+          filteredApplications.map((application) => {
+            const normalizedStatus = String(application.status || 'pending').toLowerCase();
+            const dateVal = application.created_at || application.submittedAt;
+            const formattedDate = dateVal ? new Date(dateVal).toLocaleDateString() : 'N/A';
 
-                {application.message && (
-                  <div className="rounded-lg bg-gray-50 p-3 text-sm text-gray-600">
-                    {application.message}
+            return (
+              <Card key={application.id} className="border-gray-200">
+                <CardHeader className="pb-3">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <CardTitle className="text-lg">{application.temple_name || application.templeName || 'N/A'}</CardTitle>
+                      <p className="text-sm text-gray-500 mt-1">{application.temple_location || application.templeLocation || 'N/A'}</p>
+                    </div>
+                    <Badge className={`capitalize border ${statusTone[normalizedStatus] || 'bg-gray-50 text-gray-700 border-gray-200'}`}>
+                      {normalizedStatus.replace('_', ' ')}
+                    </Badge>
                   </div>
-                )}
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <p className="text-gray-400">Applicant</p>
+                      <p className="font-medium text-gray-900">{application.applicant_name || application.fullName || 'N/A'}</p>
+                    </div>
+                    <div>
+                      <p className="text-gray-400">Contact</p>
+                      <p className="font-medium text-gray-900">{application.email || 'N/A'}</p>
+                      <p className="text-gray-500">{application.phone || 'N/A'}</p>
+                    </div>
+                    <div>
+                      <p className="text-gray-400">Registration</p>
+                      <p className="font-medium text-gray-900">{application.registration_number || application.governmentId || 'Not provided'}</p>
+                    </div>
+                    <div>
+                      <p className="text-gray-400">Submitted</p>
+                      <p className="font-medium text-gray-900">{formattedDate}</p>
+                    </div>
+                  </div>
 
-                <Input
-                  value={reviewNotes[application.id] || application.review_notes || ''}
-                  onChange={(event) => setReviewNotes((current) => ({ ...current, [application.id]: event.target.value }))}
-                  placeholder="Review notes or field verification remarks"
-                />
+                  {(application.message || application.description) && (
+                    <div className="rounded-lg bg-gray-50 p-3 text-sm text-gray-600">
+                      {application.message || application.description}
+                    </div>
+                  )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <Button
-                    variant="outline"
-                    disabled={submittingId === application.id || application.status === 'approved'}
-                    onClick={() => reviewApplication(application.id, 'field_verification')}
-                  >
-                    <ClipboardCheck className="h-4 w-4 mr-2" />
-                    Verify
-                  </Button>
-                  <Button
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                    disabled={submittingId === application.id || application.status === 'approved'}
-                    onClick={() => reviewApplication(application.id, 'approved')}
-                  >
-                    <UserCheck className="h-4 w-4 mr-2" />
-                    Approve
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="border-red-200 text-red-700 hover:bg-red-50"
-                    disabled={submittingId === application.id || application.status === 'approved'}
-                    onClick={() => reviewApplication(application.id, 'rejected')}
-                  >
-                    <XCircle className="h-4 w-4 mr-2" />
-                    Reject
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))
+                  <Input
+                    value={reviewNotes[application.id] || application.review_notes || application.rejectionReason || ''}
+                    onChange={(event) => setReviewNotes((current) => ({ ...current, [application.id]: event.target.value }))}
+                    placeholder="Review notes or field verification remarks"
+                  />
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <Button
+                      variant="outline"
+                      disabled={submittingId === application.id || normalizedStatus === 'approved'}
+                      onClick={() => reviewApplication(application.id, 'field_verification')}
+                    >
+                      <ClipboardCheck className="h-4 w-4 mr-2" />
+                      Verify
+                    </Button>
+                    <Button
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                      disabled={submittingId === application.id || normalizedStatus === 'approved'}
+                      onClick={() => reviewApplication(application.id, 'approved')}
+                    >
+                      <UserCheck className="h-4 w-4 mr-2" />
+                      Approve
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="border-red-200 text-red-700 hover:bg-red-50"
+                      disabled={submittingId === application.id || normalizedStatus === 'approved'}
+                      onClick={() => reviewApplication(application.id, 'rejected')}
+                    >
+                      <XCircle className="h-4 w-4 mr-2" />
+                      Reject
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })
         )}
       </div>
     </div>

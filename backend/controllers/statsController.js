@@ -3,12 +3,13 @@ const { db } = require('../config/db');
 exports.getStats = async (req, res, next) => {
   try {
     const { role, id: userId } = req.user;
+    const userRole = String(role || '').toUpperCase();
     
     let templeFilter = '';
     let params = [];
     
-    if (role === 'trustee' || role === 'operator') {
-      const assignmentQuery = role === 'trustee'
+    if (userRole === 'TRUSTEE' || userRole === 'OPERATOR') {
+      const assignmentQuery = userRole === 'TRUSTEE'
         ? 'SELECT temple_id FROM trustee_temples WHERE trustee_id = ? AND ownership_status = "active"'
         : 'SELECT temple_id FROM operator_assignments WHERE operator_id = ? AND status = "active"';
       const [assignments] = await db.query(assignmentQuery, [userId]);
@@ -33,7 +34,8 @@ exports.getStats = async (req, res, next) => {
       }
     }
 
-    const [templesCount] = await db.query(role === 'admin' ? 'SELECT COUNT(*) as count FROM temples' : `SELECT COUNT(*) as count FROM temples ${templeFilter.replace('temple_id', 'id')}`);
+    const isSuperAdmin = userRole === 'SUPER_ADMIN' || userRole === 'ADMIN';
+    const [templesCount] = await db.query(isSuperAdmin ? 'SELECT COUNT(*) as count FROM temples' : `SELECT COUNT(*) as count FROM temples ${templeFilter.replace('temple_id', 'id')}`);
     const [usersCount] = await db.query('SELECT COUNT(*) as count FROM users');
     const [bookingsCount] = await db.query(`SELECT COUNT(*) as count FROM bookings ${templeFilter}`);
     const [donationsSum] = await db.query(`SELECT SUM(amount) as total FROM donations ${templeFilter} ${templeFilter ? 'AND' : 'WHERE'} status = "success"`);

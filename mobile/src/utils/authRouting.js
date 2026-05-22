@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getAdminPanelUrl } from '../config';
 
 export const ROLE_REDIRECTS = {
@@ -22,7 +23,7 @@ export const isDevoteeRole = (role) => {
   return normalized === 'user' || normalized === 'devotee';
 };
 
-export const redirectAfterAuth = (navigation, user) => {
+export const redirectAfterAuth = async (navigation, user) => {
   const path = user?.redirectPath || getRoleRedirectPath(user?.role);
 
   if (isDevoteeRole(user?.role)) {
@@ -34,7 +35,12 @@ export const redirectAfterAuth = (navigation, user) => {
   }
 
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    window.location.assign(`${getAdminPanelUrl()}${path}`);
+    const token = await AsyncStorage.getItem('token');
+    const authSuccessUrl = new URL('/auth/success', getAdminPanelUrl());
+    if (token) authSuccessUrl.searchParams.set('token', token);
+    authSuccessUrl.searchParams.set('user', encodeURIComponent(JSON.stringify(user)));
+    authSuccessUrl.searchParams.set('redirect', path);
+    window.location.assign(authSuccessUrl.toString());
     return path;
   }
 

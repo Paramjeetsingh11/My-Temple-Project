@@ -4,18 +4,63 @@ const bcrypt = require('bcryptjs');
 const { OAuth2Client } = require('google-auth-library');
 const { db } = require('../config/db');
 const { sendOTP, sendPasswordResetOTP } = require('../utils/emailService');
+const AuditService = require('../services/auditService');
 
 const generateOTP = () => Math.floor(100000 + Math.random() * 900000).toString();
-const STAFF_ROLES = new Set(['admin', 'trustee', 'operator']);
+const STAFF_ROLES = new Set(['admin', 'SUPER_ADMIN', 'super_admin', 'trustee', 'TRUSTEE', 'operator', 'OPERATOR']);
 const googleClient = new OAuth2Client();
 
-const getRoleRedirectPath = (role) => {
-  switch (role) {
+const logDevDiag = (type, msg) => {
+  if (process.env.NODE_ENV === 'development') {
+    if (type === 'AUTH') {
+      console.log(`[AUTH] ${msg}`);
+      return;
+    }
+    console.log(`[${type}] ${msg}`);
+  }
+};
+
+const normalizePublicRole = (role) => {
+  switch (String(role || '').toLowerCase()) {
     case 'admin':
-      return '/super-admin/dashboard';
+    case 'super_admin':
+      return 'SUPER_ADMIN';
+    case 'user':
+    case 'devotee':
+      return 'DEVOTEE';
     case 'trustee':
-      return '/trustee/dashboard';
+      return 'TRUSTEE';
     case 'operator':
+      return 'OPERATOR';
+    default:
+      return 'DEVOTEE';
+  }
+};
+
+const normalizeDbRole = (role) => {
+  switch (String(role || '').toUpperCase()) {
+    case 'SUPER_ADMIN':
+    case 'ADMIN':
+      return 'SUPER_ADMIN';
+    case 'DEVOTEE':
+    case 'USER':
+      return 'DEVOTEE';
+    case 'TRUSTEE':
+      return 'TRUSTEE';
+    case 'OPERATOR':
+      return 'OPERATOR';
+    default:
+      return 'DEVOTEE';
+  }
+};
+
+const getRoleRedirectPath = (role) => {
+  switch (normalizePublicRole(role)) {
+    case 'SUPER_ADMIN':
+      return '/super-admin/dashboard';
+    case 'TRUSTEE':
+      return '/trustee/dashboard';
+    case 'OPERATOR':
       return '/operator/dashboard';
     default:
       return '/app/home';
@@ -63,7 +108,7 @@ const normalizeFailureRedirect = (target) => {
 };
 
 const createToken = (user) => jwt.sign(
-  { id: user.id, email: user.email, role: user.role },
+  { id: user.id, email: user.email, role: normalizeDbRole(user.role) },
   process.env.JWT_SECRET || 'super_secret_jwt_key_123',
   { expiresIn: '7d' }
 );
@@ -72,10 +117,34 @@ const toAuthUser = (user) => ({
   id: user.id,
   name: user.name,
   email: user.email,
-  role: user.role,
+  role: normalizePublicRole(user.role),
+  internalRole: normalizeDbRole(user.role),
   profile_image: user.profile_image,
   redirectPath: getRoleRedirectPath(user.role)
 });
+
+const sendAuthResponse = (res, user, message = 'Login successful') => {
+  const token = createToken(user);
+  const authUser = toAuthUser(user);
+  logDevDiag('LOGIN SUCCESS', `${user.email} redirecting to ${authUser.redirectPath}`);
+  AuditService.logAction({
+    actorId: user.id,
+    actorRole: authUser.internalRole,
+    actionType: 'LOGIN_SUCCESS',
+    entityType: 'user',
+    entityId: user.id,
+    metadata: { email: user.email, redirectPath: authUser.redirectPath }
+  }).catch((error) => console.error('[AUDIT ERROR] Login audit failed:', error.message));
+  return res.json({
+    success: true,
+    token,
+    user: authUser,
+    role: authUser.role,
+    redirectPath: authUser.redirectPath,
+    redirectTo: authUser.redirectPath,
+    message
+  });
+};
 
 const getAllowedGoogleAudiences = () => [
   process.env.GOOGLE_WEB_CLIENT_ID,
@@ -97,7 +166,7 @@ const findOrCreateGoogleUser = async ({ googleId, email, name, profileImage }) =
   if (users.length === 0) {
     const [result] = await db.query(
       'INSERT INTO users (name, email, password, role, is_verified, google_id, profile_image) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [name, email, `google_${googleId}`, 'user', true, googleId, profileImage]
+      [name, email, `google_${googleId}`, 'DEVOTEE', true, googleId, profileImage]
     );
     const [newUser] = await db.query('SELECT * FROM users WHERE id = ?', [result.insertId]);
     return newUser[0];
@@ -135,6 +204,7 @@ exports.register = async (req, res, next) => {
     const hashedPassword = await bcrypt.hash(password, 10);
     const otp = generateOTP();
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 mins
+    logDevDiag('OTP GENERATED', `${email} = ${otp}`);
     
     if (existing.length > 0) {
       // Retry registration for unverified user
@@ -156,6 +226,8 @@ exports.register = async (req, res, next) => {
       'INSERT INTO otps (email, otp, purpose, expires_at) VALUES (?, ?, ?, ?)',
       [email, otp, 'register', expiresAt]
     );
+    logDevDiag('OTP STORED', `in users table for ${email}`);
+    logDevDiag('OTP STORED', `in otps table for ${email}`);
     
     await sendOTP(email, otp, 'register');
     res.json({ message: 'Registration successful. Please verify your email.' });
@@ -176,6 +248,7 @@ exports.verifyRegisterOtp = async (req, res, next) => {
     );
     
     if (otpRecords.length === 0) {
+      logDevDiag('OTP EXPIRED', `Invalid or expired registration OTP submitted for ${email}`);
       return res.status(400).json({ error: 'Invalid or expired OTP' });
     }
     
@@ -184,6 +257,7 @@ exports.verifyRegisterOtp = async (req, res, next) => {
     
     // Update user
     await db.query('UPDATE users SET is_verified = TRUE, otp = NULL, otp_expiry = NULL WHERE email = ?', [email]);
+    logDevDiag('OTP VERIFIED', `${email} | purpose=register`);
     
     res.json({ message: 'Email verified successfully. You can now login.' });
   } catch (err) {
@@ -195,6 +269,9 @@ exports.verifyRegisterOtp = async (req, res, next) => {
 exports.login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
+
+    logDevDiag('AUTH', `Login attempt ${email}`);
+    logDevDiag('LOGIN', `Password credential check started for ${email}`);
     
     const [users] = await db.query('SELECT * FROM users WHERE email = ?', [email]);
     if (users.length === 0) {
@@ -208,28 +285,44 @@ exports.login = async (req, res, next) => {
       return res.status(403).json({ error: 'Please verify your email first', unverified: true });
     }
 
+    const userStatus = String(user.status || 'ACTIVE').toUpperCase();
+    if (userStatus !== 'ACTIVE') {
+      return res.status(403).json({
+        success: false,
+        error: `Account is ${userStatus.toLowerCase()}`,
+        status: userStatus
+      });
+    }
+
+    if (user.is_active === 0 || user.is_active === false) {
+      return res.status(403).json({
+        success: false,
+        error: `Account is inactive`,
+        status: 'INACTIVE'
+      });
+    }
+
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
-    
-    // STAFF BYPASS: Allow direct login for Admin Panel
-    const { isAdmin } = req.body;
-    if (isAdmin && STAFF_ROLES.has(user.role)) {
-      const token = createToken(user);
-      return res.json({ 
-        token, 
-        user: toAuthUser(user),
-        redirectPath: getRoleRedirectPath(user.role),
-        message: 'Admin login successful'
-      });
+    logDevDiag('LOGIN', `Password credential check passed for ${email}`);
+
+    // Dev shortcut: isAdmin=true skips OTP (used by test scripts only)
+    if (process.env.NODE_ENV !== 'production' && req.body.isAdmin === true) {
+      logDevDiag('LOGIN SUCCESS', `Dev isAdmin shortcut used for ${email} (${normalizeDbRole(user.role)})`);
+      return sendAuthResponse(res, user);
     }
     
     const otp = generateOTP();
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+
+    logDevDiag('OTP GENERATED', `${email} = ${otp}`);
     
     // Update users table
     await db.query('UPDATE users SET otp = ?, otp_expiry = ? WHERE id = ?', [otp, expiresAt, user.id]);
+
+    logDevDiag('OTP STORED', `users table for ${email}`);
     
     // Update otps table
     await db.query('DELETE FROM otps WHERE email = ? AND purpose = "login"', [email]);
@@ -237,11 +330,22 @@ exports.login = async (req, res, next) => {
       'INSERT INTO otps (email, otp, purpose, expires_at) VALUES (?, ?, ?, ?)',
       [email, otp, 'login', expiresAt]
     );
-    
+
+    logDevDiag('OTP STORED', `otps table for ${email} | purpose=login | expiresAt=${expiresAt.toISOString()}`);
+
+    // sendOTP handles dev vs production correctly:
+    // - development: logs [DEV OTP] email = otp to terminal instantly
+    // - production:  sends real email via SMTP
     await sendOTP(email, otp, 'login');
     
-    res.json({ message: 'Verification code sent to your email.' });
+    res.json({
+      success: true,
+      requiresOtp: true,
+      loginSession: { email, expiresAt },
+      message: 'OTP generated. Check backend terminal (development) or your email (production).'
+    });
   } catch (err) {
+    console.error('[AUTH] Login error:', err.message);
     next(err);
   }
 };
@@ -250,6 +354,8 @@ exports.login = async (req, res, next) => {
 exports.verifyLoginOtp = async (req, res, next) => {
   try {
     const { email, otp } = req.body;
+
+    logDevDiag('AUTH', `OTP verification attempt ${email}`);
     
     // Check otps table
     const [otpRecords] = await db.query(
@@ -258,6 +364,25 @@ exports.verifyLoginOtp = async (req, res, next) => {
     );
     
     if (otpRecords.length === 0) {
+      if (process.env.NODE_ENV === 'development') {
+        // Check if OTP exists but is expired or already used
+        const [anyRecord] = await db.query(
+          'SELECT verified, expires_at FROM otps WHERE email = ? AND purpose = "login" ORDER BY created_at DESC LIMIT 1',
+          [email]
+        );
+        if (anyRecord.length > 0) {
+          const r = anyRecord[0];
+          if (r.verified) {
+            logDevDiag('OTP EXPIRED', `OTP for ${email} was already used (verified=true)`);
+          } else if (new Date(r.expires_at) < new Date()) {
+            logDevDiag('OTP EXPIRED', `OTP for ${email} has expired`);
+          } else {
+            logDevDiag('OTP EXPIRED', `Wrong OTP submitted for ${email}`);
+          }
+        } else {
+          logDevDiag('OTP EXPIRED', `No OTP record exists for ${email}`);
+        }
+      }
       return res.status(400).json({ error: 'Invalid or expired OTP' });
     }
     
@@ -272,20 +397,46 @@ exports.verifyLoginOtp = async (req, res, next) => {
     // Clear OTP from users table immediately
     await db.query('UPDATE users SET otp = NULL, otp_expiry = NULL WHERE id = ?', [user.id]);
     
-    const token = createToken(user);
-    
-    res.json({ token, user: toAuthUser(user), redirectPath: getRoleRedirectPath(user.role) });
+    const userStatus = String(user.status || 'ACTIVE').toUpperCase();
+    if (userStatus !== 'ACTIVE') {
+      return res.status(403).json({
+        success: false,
+        error: `Account is ${userStatus.toLowerCase()}`,
+        status: userStatus
+      });
+    }
+
+    if (user.is_active === 0 || user.is_active === false) {
+      return res.status(403).json({
+        success: false,
+        error: `Account is inactive`,
+        status: 'INACTIVE'
+      });
+    }
+
+    logDevDiag('OTP VERIFIED', `${email} | role=${normalizeDbRole(user.role)}`);
+    logDevDiag('LOGIN SUCCESS', `${email} redirecting to ${getRoleRedirectPath(user.role)}`);
+
+    return sendAuthResponse(res, user);
   } catch (err) {
+    console.error('[AUTH] OTP verification error:', err.message);
     next(err);
   }
 };
 
 // 5. GOOGLE LOGIN CALLBACK
-exports.googleCallback = async (req, res) => {
+exports.googleCallback = async (req, res, next) => {
     try {
         const user = req.user;
         const platform = req.query.state || 'web';
         
+        const userStatus = String(user.status || 'ACTIVE').toUpperCase();
+        if (userStatus !== 'ACTIVE' || user.is_active === 0 || user.is_active === false) {
+            const baseUrl = normalizeFailureRedirect(platform);
+            const separator = baseUrl.includes('?') ? '&' : '?';
+            return res.redirect(`${baseUrl}${separator}error=account_suspended`);
+        }
+
         const token = createToken(user);
         
         const userData = encodeURIComponent(JSON.stringify(toAuthUser(user)));
@@ -343,12 +494,24 @@ exports.googleMobileLogin = async (req, res, next) => {
       profileImage: payload.picture || null
     });
 
-    if (STAFF_ROLES.has(user.role)) {
-      return res.status(403).json({ success: false, error: 'Please use the admin panel to sign in with this account' });
+    const userStatus = String(user.status || 'ACTIVE').toUpperCase();
+    if (userStatus !== 'ACTIVE') {
+      return res.status(403).json({
+        success: false,
+        error: `Account is ${userStatus.toLowerCase()}`,
+        status: userStatus
+      });
     }
 
-    const token = createToken(user);
-    res.json({ success: true, token, user: toAuthUser(user) });
+    if (user.is_active === 0 || user.is_active === false) {
+      return res.status(403).json({
+        success: false,
+        error: `Account is inactive`,
+        status: 'INACTIVE'
+      });
+    }
+
+    return sendAuthResponse(res, user);
   } catch (err) {
     console.error('Google Mobile Login Error:', err.response?.data || err);
     next(err);
@@ -373,13 +536,16 @@ exports.googleMobileConfig = async (req, res) => {
 
 exports.getMe = async (req, res, next) => {
   try {
-    const [users] = await db.query('SELECT id, name, email, role, is_verified FROM users WHERE id = ?', [req.user.id]);
+    const [users] = await db.query('SELECT id, name, email, role, status, is_verified FROM users WHERE id = ?', [req.user.id]);
     if (users.length === 0) return res.status(404).json({ error: 'User not found' });
-    res.json({ ...users[0], redirectPath: getRoleRedirectPath(users[0].role) });
+    const authUser = toAuthUser(users[0]);
+    res.json({ success: true, ...authUser, user: authUser });
   } catch (err) {
     next(err);
   }
 };
+
+exports.verifyOtp = exports.verifyLoginOtp;
 
 exports.resendOtp = async (req, res, next) => {
   try {
@@ -388,6 +554,7 @@ exports.resendOtp = async (req, res, next) => {
 
     const otp = generateOTP();
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+    logDevDiag('OTP GENERATED', `${email} = ${otp}`);
     
     const [users] = await db.query('SELECT * FROM users WHERE email = ?', [email]);
     if (users.length === 0) return res.status(404).json({ error: 'User not found' });
@@ -401,6 +568,8 @@ exports.resendOtp = async (req, res, next) => {
       'INSERT INTO otps (email, otp, purpose, expires_at) VALUES (?, ?, ?, ?)',
       [email, otp, purpose, expiresAt]
     );
+    logDevDiag('OTP STORED', `in users table for ${email}`);
+    logDevDiag('OTP STORED', `in otps table for ${email}`);
     
     await sendOTP(email, otp, purpose);
     res.json({ message: 'A new OTP has been sent to your email.' });
@@ -436,6 +605,7 @@ exports.forgotPasswordSendOtp = async (req, res, next) => {
 
     // Generate 6-digit OTP
     const otp = generateOTP();
+    logDevDiag('OTP GENERATED', `${email} = ${otp}`);
     const otpHash = await bcrypt.hash(otp, 10);
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 
@@ -451,6 +621,8 @@ exports.forgotPasswordSendOtp = async (req, res, next) => {
       'INSERT INTO otps (email, otp, purpose, expires_at) VALUES (?, ?, ?, ?)',
       [email, otpHash, 'reset_password', expiresAt]
     );
+    logDevDiag('OTP STORED', `in users table for ${email}`);
+    logDevDiag('OTP STORED', `in otps table for ${email}`);
 
     // Send email with PLAIN OTP (not hashed)
     await sendPasswordResetOTP(email, otp);
@@ -482,22 +654,26 @@ exports.forgotPasswordVerifyOtp = async (req, res, next) => {
 
     // Check if reset OTP exists
     if (!user.reset_password_otp) {
+      logDevDiag('OTP EXPIRED', `No password reset request exists for ${email}`);
       return res.status(400).json({ error: 'No password reset was requested.' });
     }
 
     // Check OTP expiry
     if (!user.reset_password_otp_expiry || new Date(user.reset_password_otp_expiry) < new Date()) {
+      logDevDiag('OTP EXPIRED', `Reset password OTP for ${email} has expired`);
       return res.status(400).json({ error: 'OTP has expired.' });
     }
 
     // Verify OTP
     const isOtpValid = await bcrypt.compare(otp, user.reset_password_otp);
     if (!isOtpValid) {
+      logDevDiag('OTP EXPIRED', `Invalid reset password OTP submitted for ${email}`);
       return res.status(400).json({ error: 'Invalid OTP.' });
     }
 
     // Mark as verified but DON'T reset password yet
     await db.query('UPDATE users SET reset_password_verified = TRUE WHERE id = ?', [user.id]);
+    logDevDiag('OTP VERIFIED', `${email} | purpose=reset_password`);
 
     res.json({ success: true, message: 'OTP verified successfully.' });
   } catch (err) {
@@ -574,4 +750,3 @@ exports.forgotPasswordReset = async (req, res, next) => {
     next(err);
   }
 };
-

@@ -33,7 +33,7 @@ async function runTests() {
     console.log(`✅ Registration Step 2: ${verifyRegRes.data.message}`);
 
     // 4. LOGIN STEP 1
-    console.log('🔑 Testing Unified Login (Step 1: Password)...');
+    console.log('🔑 Testing Unified Login (Password -> Development OTP)...');
     const loginStep1Res = await axios.post(`${API_URL}/auth/login`, {
       email: testUser.email,
       password: testUser.password
@@ -47,14 +47,14 @@ async function runTests() {
     console.log(`✅ Found Login OTP: ${loginOtp}`);
 
     // 6. VERIFY LOGIN OTP
-    console.log('🛡️ Testing Unified Login Verification (Step 2: OTP)...');
-    
-    const loginStep2ResCorrect = await axios.post(`${API_URL}/auth/verify-login-otp`, {
+    console.log('🛡️ Testing Unified OTP Verification...');
+    const loginStep2ResCorrect = await axios.post(`${API_URL}/auth/verify-otp`, {
       email: testUser.email,
       otp: loginOtp
     });
 
     console.log(`✅ Login Step 2 Success. User: ${loginStep2ResCorrect.data.user.name}`);
+    console.log(`✅ Role Redirect: ${loginStep2ResCorrect.data.redirectTo}`);
     const token = loginStep2ResCorrect.data.token;
 
     // 7. PROTECTED ROUTE
@@ -62,7 +62,7 @@ async function runTests() {
     const meRes = await axios.get(`${API_URL}/auth/me`, {
       headers: { Authorization: `Bearer ${token}` }
     });
-    console.log(`✅ Auth verified. User role: ${meRes.data.role}`);
+    console.log(`✅ Auth verified. User role: ${meRes.data.user?.role || meRes.data.role}`);
 
     // 8. RESEND OTP
     console.log('🔄 Testing Resend OTP...');

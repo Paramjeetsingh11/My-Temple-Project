@@ -7,6 +7,9 @@ const VALID_STATUSES = new Set(['pending', 'field_verification', 'approved', 're
 const normalizeEmail = (email) => String(email || '').trim().toLowerCase();
 
 const createTemporaryPassword = (applicationId) => {
+  if (process.env.NODE_ENV !== 'production') {
+    return 'Temp@123';
+  }
   const year = new Date().getFullYear();
   return `Trustee@${year}${String(applicationId).padStart(4, '0')}`;
 };
@@ -74,21 +77,41 @@ exports.reviewApplication = async (req, res) => {
 
     if (nextStatus === 'approved' && !activatedUserId) {
       const [existingUsers] = await db.query('SELECT id, role FROM users WHERE email = ?', [application.email]);
+      const isDev = process.env.NODE_ENV !== 'production';
 
       if (existingUsers.length > 0) {
         activatedUserId = existingUsers[0].id;
-        await db.query(
-          'UPDATE users SET role = ?, is_verified = TRUE WHERE id = ?',
-          ['trustee', activatedUserId]
-        );
+        // In development mode, reset password to Temp@123 for deterministic onboarding/testing
+        if (isDev) {
+          const tempPassword = 'Temp@123';
+          const hashedPassword = await bcrypt.hash(tempPassword, 10);
+          await db.query(
+            'UPDATE users SET role = ?, is_verified = TRUE, password = ? WHERE id = ?',
+            ['TRUSTEE', hashedPassword, activatedUserId]
+          );
+          console.log("\n[NEW TRUSTEE ACCOUNT]");
+          console.log("Email:", application.email);
+          console.log("Password:", tempPassword, "\n");
+        } else {
+          await db.query(
+            'UPDATE users SET role = ?, is_verified = TRUE WHERE id = ?',
+            ['TRUSTEE', activatedUserId]
+          );
+        }
       } else {
         temporaryPassword = createTemporaryPassword(application.id);
         const hashedPassword = await bcrypt.hash(temporaryPassword, 10);
         const [result] = await db.query(
           'INSERT INTO users (name, email, password, role, is_verified) VALUES (?, ?, ?, ?, TRUE)',
-          [application.applicant_name, application.email, hashedPassword, 'trustee']
+          [application.applicant_name, application.email, hashedPassword, 'TRUSTEE']
         );
         activatedUserId = result.insertId;
+        
+        if (isDev) {
+          console.log("\n[NEW TRUSTEE ACCOUNT]");
+          console.log("Email:", application.email);
+          console.log("Password:", temporaryPassword, "\n");
+        }
       }
     }
 

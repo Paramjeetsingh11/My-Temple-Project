@@ -27,13 +27,14 @@ const PublicInfoScreen = ({ route, navigation }) => {
   const { width } = useWindowDimensions();
   const isWide = width >= 820;
   const [form, setForm] = useState({
-    applicant_name: '',
+    fullName: '',
     email: '',
     phone: '',
-    temple_name: '',
-    temple_location: '',
-    registration_number: '',
-    message: '',
+    templeName: '',
+    templeLocation: '',
+    trustName: '',
+    governmentId: '',
+    description: '',
   });
   const [submitting, setSubmitting] = useState(false);
   const [snackbar, setSnackbar] = useState({ visible: false, message: '', type: 'default' });
@@ -41,7 +42,7 @@ const PublicInfoScreen = ({ route, navigation }) => {
   const updateField = (field, value) => setForm((current) => ({ ...current, [field]: value }));
 
   const submitTrustee = async () => {
-    if (!form.applicant_name || !form.email || !form.phone || !form.temple_name || !form.temple_location) {
+    if (!form.fullName || !form.email || !form.phone || !form.templeName || !form.templeLocation) {
       setSnackbar({ visible: true, message: 'Please fill the required trustee details.', type: 'error' });
       return;
     }
@@ -51,13 +52,14 @@ const PublicInfoScreen = ({ route, navigation }) => {
       await trusteeApplicationService.submit(form);
       setSnackbar({ visible: true, message: 'Trustee verification request submitted.', type: 'success' });
       setForm({
-        applicant_name: '',
+        fullName: '',
         email: '',
         phone: '',
-        temple_name: '',
-        temple_location: '',
-        registration_number: '',
-        message: '',
+        templeName: '',
+        templeLocation: '',
+        trustName: '',
+        governmentId: '',
+        description: '',
       });
     } catch (err) {
       setSnackbar({
@@ -105,12 +107,13 @@ const PublicInfoScreen = ({ route, navigation }) => {
               <View style={{ flex: 1, borderWidth: 1, borderColor: COLORS.border, borderRadius: 8, padding: 20 }}>
                 <Text style={{ color: COLORS.dark, fontWeight: '900', fontSize: 22, marginBottom: 16 }}>Trustee verification request</Text>
                 {[
-                  ['applicant_name', 'Applicant name*'],
+                  ['fullName', 'Applicant name*'],
                   ['email', 'Email address*'],
                   ['phone', 'Phone number*'],
-                  ['temple_name', 'Temple name*'],
-                  ['temple_location', 'Temple location*'],
-                  ['registration_number', 'Trust registration number'],
+                  ['templeName', 'Temple name*'],
+                  ['templeLocation', 'Temple location*'],
+                  ['trustName', 'Trust Name (Optional)'],
+                  ['governmentId', 'Government ID (Optional)'],
                 ].map(([field, placeholder]) => (
                   <TextInput
                     key={field}
@@ -124,8 +127,8 @@ const PublicInfoScreen = ({ route, navigation }) => {
                   />
                 ))}
                 <TextInput
-                  value={form.message}
-                  onChangeText={(value) => updateField('message', value)}
+                  value={form.description}
+                  onChangeText={(value) => updateField('description', value)}
                   placeholder="Additional verification details"
                   multiline
                   style={{ minHeight: 104, borderWidth: 1, borderColor: COLORS.border, borderRadius: 8, padding: 14, marginBottom: 16, color: COLORS.dark, textAlignVertical: 'top' }}

@@ -16,13 +16,14 @@ exports.getAllBookings = async (req, res, next) => {
     let conditions = [];
 
     // Role-based filtering
-    if (role === 'trustee') {
+    const userRole = String(role || '').toUpperCase();
+    if (userRole === 'TRUSTEE') {
       conditions.push('b.temple_id IN (SELECT temple_id FROM trustee_temples WHERE trustee_id = ? AND ownership_status = "active")');
       params.push(userId);
-    } else if (role === 'operator') {
+    } else if (userRole === 'OPERATOR') {
       conditions.push('b.temple_id IN (SELECT temple_id FROM operator_assignments WHERE operator_id = ? AND status = "active")');
       params.push(userId);
-    } else if (role === 'user') {
+    } else if (userRole === 'DEVOTEE' || userRole === 'USER') {
       conditions.push('b.user_id = ?');
       params.push(userId);
     }

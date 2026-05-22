@@ -11,7 +11,26 @@ let transporter;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const isDevelopment = () => process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test';
 const isEmailConfigured = () => Boolean(process.env.EMAIL_USER && process.env.EMAIL_PASS);
+
+const DEV_ACCOUNTS = new Set(['admin@example.com', 'trustee@example.com', 'operator@example.com']);
+
+const isDevAccount = (email) => {
+  if (!email) return false;
+  const emailLower = email.toLowerCase();
+  return DEV_ACCOUNTS.has(emailLower) || emailLower.endsWith('@example.com');
+};
+
+const logAuthDiagnostic = (stage, message) => {
+  if (isDevelopment()) {
+    console.log(`[${stage}] ${message}`);
+  }
+};
+
+// Dev/test accounts must never send real email. Real addresses keep the SMTP path
+// when credentials exist, even while the backend runs with NODE_ENV=development.
+const shouldUseDevMode = (email) => isDevAccount(email) || !isEmailConfigured();
 
 const getTransporter = () => {
   if (transporter) return transporter;
@@ -96,28 +115,38 @@ const sendMailWithRetry = async (message, attempts = Number(process.env.SMTP_RET
 };
 
 async function verifyEmailService() {
+  if (isDevelopment()) {
+    console.log('[EMAIL SERVICE] Running in DEVELOPMENT mode — OTPs will be logged to terminal, not sent via email.');
+    return false;
+  }
+
   if (!isEmailConfigured()) {
-    console.warn('Email service not configured. OTP values will be logged in development.');
+    console.warn('[EMAIL SERVICE] Email credentials not configured. OTPs will be logged to terminal.');
     return false;
   }
 
   try {
     await getTransporter().verify();
-    console.log('Email service ready');
+    console.log('[EMAIL SERVICE] Ready — SMTP connection verified.');
     return true;
   } catch (error) {
-    console.error('Email service verification failed:', error.code || error.message);
+    console.error('[EMAIL SERVICE] SMTP verification failed:', error.code || error.message);
+    console.warn('[EMAIL SERVICE] Falling back to terminal OTP logging.');
     transporter = null;
     return false;
   }
 }
 
 async function sendOTP(email, otp, purpose = 'register') {
-  if (!isEmailConfigured()) {
-    console.log(`[DEV OTP] ${purpose} OTP for ${email}: ${otp}`);
+  logAuthDiagnostic('AUTH', `sendOTP invoked for ${email} | purpose=${purpose} | devMode=${shouldUseDevMode(email)} | devAccount=${isDevAccount(email)} | emailConfigured=${isEmailConfigured()}`);
+
+  if (shouldUseDevMode(email)) {
+    console.log(`[DEV OTP] ${email} = ${otp}`);
+    logAuthDiagnostic('EMAIL SENT', `Skipped SMTP for ${email} | purpose=${purpose} | delivery=terminal`);
     return { delivered: false, devMode: true };
   }
 
+  // Production: send real email
   try {
     await sendMailWithRetry({
       from: `"Tirtha Kshetra" <${process.env.EMAIL_USER}>`,
@@ -126,11 +155,12 @@ async function sendOTP(email, otp, purpose = 'register') {
       html: getTemplate(otp, purpose)
     });
 
-    console.log(`${purpose.toUpperCase()} OTP email sent to ${email}`);
+    console.log(`[EMAIL SENT] ${email} | purpose=${purpose}`);
     return { delivered: true };
   } catch (error) {
-    console.error(`Email send failed for ${email}:`, error.code || error.message);
-    console.log(`[DEV OTP] ${purpose} OTP for ${email}: ${otp}`);
+    // Production email failure — fall back to terminal log so auth never fully breaks
+    console.error(`[EMAIL] Send failed for ${email}:`, error.code || error.message);
+    console.log(`[DEV OTP] ${email} = ${otp}`);
     return { delivered: false, error: error.code || error.message };
   }
 }
@@ -169,8 +199,9 @@ async function sendPasswordResetOTP(email, otp) {
     </div>
   `;
 
-  if (!isEmailConfigured()) {
-    console.log(`[DEV OTP] Password Reset OTP for ${email}: ${otp}`);
+  if (shouldUseDevMode(email)) {
+    console.log(`[DEV OTP] ${email} = ${otp}`);
+    logAuthDiagnostic('EMAIL SENT', `Skipped SMTP for ${email} | purpose=reset_password | delivery=terminal`);
     return { delivered: false, devMode: true };
   }
 
@@ -182,7 +213,7 @@ async function sendPasswordResetOTP(email, otp) {
       html
     });
 
-    console.log(`PASSWORD_RESET OTP email sent to ${email}`);
+    console.log(`[EMAIL SENT] ${email} | purpose=reset_password`);
     return { delivered: true };
   } catch (error) {
     console.error(`Password reset email send failed for ${email}:`, error.code || error.message);
@@ -191,4 +222,10 @@ async function sendPasswordResetOTP(email, otp) {
   }
 }
 
-module.exports = { sendOTP, sendPasswordResetOTP, verifyEmailService };
+module.exports = {
+  sendOTP,
+  sendPasswordResetOTP,
+  verifyEmailService,
+  shouldUseDevMode,
+  isDevAccount
+};

@@ -6,14 +6,13 @@ import { COLORS } from '../utils/theme';
 import AnimatedButton from '../components/AnimatedButton';
 import { Globe, Mail, Lock, ChevronLeft } from 'lucide-react-native';
 import { authService } from '../api/services';
-import apiClient from '../api/client';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Snackbar } from 'react-native-paper';
 import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session';
 import * as ExpoLinking from 'expo-linking';
 import { GOOGLE_WEB_CLIENT_ID, getExpoAuthProxyUrl, getNativeRedirectUri } from '../config';
 import { redirectAfterAuth } from '../utils/authRouting';
+import { useAuth } from '../context/AuthContext';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -37,6 +36,7 @@ const LoginScreen = ({ navigation }) => {
   const [timer, setTimer] = useState(0);
   const [snackbar, setSnackbar] = useState({ visible: false, message: '', type: 'default' });
   const otpRefs = useRef([]);
+  const auth = useAuth();
 
   useEffect(() => {
     let interval;
@@ -59,7 +59,14 @@ const LoginScreen = ({ navigation }) => {
     }
     try {
       setLoading(true);
-      const res = await authService.login(email, password);
+      const res = await auth.login(email, password);
+      if (res?.token && res?.user) {
+        showMsg("Login successful!", "success");
+        setTimeout(() => {
+          redirectAfterAuth(navigation, res.user);
+        }, 700);
+        return;
+      }
       setOtpSent(true);
       setTimer(300); // 5 minutes
       showMsg(res.message || "OTP sent to your email", "success");
@@ -86,11 +93,7 @@ const LoginScreen = ({ navigation }) => {
 
     try {
       setLoading(true);
-      const authData = await authService.verifyLoginOtp(email, otpString);
-      
-      await AsyncStorage.setItem('token', authData.token);
-      await AsyncStorage.setItem('user', JSON.stringify(authData.user));
-      apiClient.defaults.headers.common['Authorization'] = `Bearer ${authData.token}`;
+      const authData = await auth.verifyOtp(email, otpString);
       
       showMsg("Login successful!", "success");
       setTimeout(() => {
@@ -174,9 +177,7 @@ const LoginScreen = ({ navigation }) => {
               return;
             }
 
-            await AsyncStorage.setItem('token', token);
-            await AsyncStorage.setItem('user', JSON.stringify(user));
-            apiClient.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+            await auth.persistSession(token, user);
             
             showMsg("Login successful!", "success");
             setTimeout(() => {

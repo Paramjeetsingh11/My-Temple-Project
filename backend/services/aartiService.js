@@ -16,9 +16,14 @@ class AartiService {
   }
 
   static async addAarti(userId, role, data) {
+    const userRole = String(role || '').toUpperCase();
     const { temple_id, aarti_name, start_time, end_time, description } = data;
 
-    if (role === 'trustee') {
+    if (userRole === 'SUPER_ADMIN') {
+      return await AartiModel.create({ ...data, created_by: userId });
+    }
+
+    if (userRole === 'TRUSTEE') {
       const isAssigned = await TenantAccessModel.isTrusteeTempleOwner(userId, temple_id);
       if (isAssigned) {
         // Assigned Trustee: Direct Add
@@ -28,7 +33,7 @@ class AartiService {
       }
     }
 
-    if (role === 'operator') {
+    if (userRole === 'OPERATOR') {
       // Operator: Always Workflow
       const payload = {
         aarti_name,
@@ -49,12 +54,17 @@ class AartiService {
   }
 
   static async updateAarti(userId, role, id, data) {
+    const userRole = String(role || '').toUpperCase();
     const aarti = await AartiModel.getById(id);
     if (!aarti) throw new Error('Aarti not found');
 
     const temple_id = aarti.temple_id;
 
-    if (role === 'trustee') {
+    if (userRole === 'SUPER_ADMIN') {
+      return await AartiModel.update(id, { ...data, updated_by: userId });
+    }
+
+    if (userRole === 'TRUSTEE') {
       const isAssigned = await TenantAccessModel.isTrusteeTempleOwner(userId, temple_id);
       if (isAssigned) {
         return await AartiModel.update(id, { ...data, updated_by: userId });
@@ -63,7 +73,7 @@ class AartiService {
       }
     }
 
-    if (role === 'operator') {
+    if (userRole === 'OPERATOR') {
       const payload = {
         ...data,
         aarti_id: id,
@@ -81,12 +91,17 @@ class AartiService {
   }
 
   static async deleteAarti(userId, role, id) {
+    const userRole = String(role || '').toUpperCase();
     const aarti = await AartiModel.getById(id);
     if (!aarti) throw new Error('Aarti not found');
 
     const temple_id = aarti.temple_id;
 
-    if (role === 'trustee') {
+    if (userRole === 'SUPER_ADMIN') {
+      return await AartiModel.softDelete(id, userId);
+    }
+
+    if (userRole === 'TRUSTEE') {
       const isAssigned = await TenantAccessModel.isTrusteeTempleOwner(userId, temple_id);
       if (isAssigned) {
         return await AartiModel.softDelete(id, userId);
@@ -95,7 +110,7 @@ class AartiService {
       }
     }
 
-    if (role === 'operator') {
+    if (userRole === 'OPERATOR') {
       const payload = {
         aarti_id: id,
         aarti_name: aarti.aarti_name,

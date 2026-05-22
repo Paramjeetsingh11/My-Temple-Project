@@ -11,7 +11,8 @@ exports.getAllAartis = async (req, res) => {
 
 exports.getAartiById = async (req, res) => {
   try {
-    const includeDeleted = req.user && req.user.role === 'admin';
+    const isSuperAdmin = req.user && (String(req.user.role || '').toUpperCase() === 'SUPER_ADMIN' || req.user.role === 'admin');
+    const includeDeleted = isSuperAdmin;
     const aarti = await AartiService.getAartiById(req.params.id, includeDeleted);
     if (!aarti) return res.status(404).json({ success: false, message: 'Aarti not found' });
     res.json({ success: true, data: aarti });

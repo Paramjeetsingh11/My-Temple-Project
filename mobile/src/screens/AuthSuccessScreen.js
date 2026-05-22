@@ -1,11 +1,12 @@
 import React, { useEffect } from 'react';
 import { Text, ActivityIndicator, SafeAreaView } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import apiClient from '../api/client';
 import { COLORS } from '../utils/theme';
 import { redirectAfterAuth } from '../utils/authRouting';
+import { useAuth } from '../context/AuthContext';
 
 const AuthSuccessScreen = ({ route, navigation }) => {
+  const { persistSession } = useAuth();
+
   useEffect(() => {
     const parseAuthUser = (value) => {
       if (!value) return null;
@@ -27,12 +28,8 @@ const AuthSuccessScreen = ({ route, navigation }) => {
         const { token, user } = route.params || {};
 
         if (token) {
-          await AsyncStorage.setItem('token', token);
           const parsedUser = parseAuthUser(user);
-          if (user) {
-            await AsyncStorage.setItem('user', JSON.stringify(parsedUser || user));
-          }
-          apiClient.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+          await persistSession(token, parsedUser);
 
           redirectAfterAuth(navigation, parsedUser);
         } else {
@@ -45,7 +42,7 @@ const AuthSuccessScreen = ({ route, navigation }) => {
     };
 
     handleAuth();
-  }, [route.params, navigation]);
+  }, [route.params, navigation, persistSession]);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: 'white', justifyContent: 'center', alignItems: 'center' }}>

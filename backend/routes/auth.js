@@ -9,6 +9,7 @@ require('../config/passport'); // Load config
 router.post('/register', authController.register);
 router.post('/verify-register-otp', authController.verifyRegisterOtp);
 router.post('/login', authController.login);
+router.post('/verify-otp', authController.verifyOtp);
 router.post('/verify-login-otp', authController.verifyLoginOtp);
 router.post('/resend-otp', authController.resendOtp);
 router.post('/google/mobile', authController.googleMobileLogin);

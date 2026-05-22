@@ -30,13 +30,14 @@ exports.getAllTemples = async (req, res, next) => {
       params.push(`%${q}%`, `%${q}%`);
     }
 
-    if (role === 'trustee') {
+    const userRole = String(role || '').toUpperCase();
+    if (userRole === 'TRUSTEE') {
       conditions.push('id IN (SELECT temple_id FROM trustee_temples WHERE trustee_id = ? AND ownership_status = "active")');
       params.push(userId);
-    } else if (role === 'operator') {
+    } else if (userRole === 'OPERATOR') {
       conditions.push('id IN (SELECT temple_id FROM operator_assignments WHERE operator_id = ? AND status = "active")');
       params.push(userId);
-    } else if (role !== 'admin') {
+    } else if (userRole !== 'SUPER_ADMIN' && userRole !== 'ADMIN') {
       conditions.push('status = "published" AND visibility = "public"');
     }
 
@@ -132,7 +133,8 @@ exports.updateTemple = async (req, res, next) => {
     const { id } = req.params;
     const { name, location, description, image } = req.body;
 
-    if (req.user.role === 'trustee') {
+    const userRole = String(req.user.role || '').toUpperCase();
+    if (userRole === 'TRUSTEE') {
       const ownsTemple = await TenantAccessModel.isTrusteeTempleOwner(req.user.id, id);
       if (!ownsTemple) {
         return res.status(403).json({ success: false, message: 'Unauthorized: temple is outside your trustee ecosystem' });
@@ -160,7 +162,8 @@ exports.updateTemple = async (req, res, next) => {
 exports.uploadTempleMedia = async (req, res, next) => {
   try {
     const { id } = req.params;
-    if (req.user.role === 'trustee') {
+    const userRole = String(req.user.role || '').toUpperCase();
+    if (userRole === 'TRUSTEE') {
       const ownsTemple = await TenantAccessModel.isTrusteeTempleOwner(req.user.id, id);
       if (!ownsTemple) {
         return res.status(403).json({ success: false, message: 'Unauthorized: temple is outside your trustee ecosystem' });

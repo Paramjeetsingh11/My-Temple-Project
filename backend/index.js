@@ -19,6 +19,8 @@ const contentSubmissionRoutes = require('./routes/contentSubmissions');
 const trusteeApplicationRoutes = require('./routes/trusteeApplications');
 const trusteeRoutes = require('./routes/trustee');
 const operatorRoutes = require('./routes/operator');
+const superAdminRoutes = require('./routes/superAdmin');
+const workflowRoutes = require('./routes/workflow');
 const { verifyEmailService } = require('./utils/emailService');
 
 
@@ -112,6 +114,8 @@ app.use('/api/content-submissions', contentSubmissionRoutes);
 app.use('/api/trustee-applications', trusteeApplicationRoutes);
 app.use('/api/trustee', trusteeRoutes);
 app.use('/api/operator', operatorRoutes);
+app.use('/api/super-admin', superAdminRoutes);
+app.use('/api/workflow', workflowRoutes);
 
 app.get('/', (req, res) => res.send('Tirtha Kshetra API Running'));
 
@@ -124,7 +128,15 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, '0.0.0.0', () => {
+const server = app.listen(PORT, '0.0.0.0', (error) => {
+  if (error) {
+    console.error(`[SERVER] Failed to bind port ${PORT}:`, error.code || error.message);
+    process.exitCode = 1;
+    return;
+  }
+
   console.log(`Server running on port ${PORT} (bound to 0.0.0.0)`);
   verifyEmailService();
 });
+
+module.exports = { app, server };

@@ -4,9 +4,11 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Bell, Search, User, LogOut } from 'lucide-react';
 import { toast } from 'react-hot-toast';
-import { clearStoredSession, getStoredUser, type StoredUser } from '@/lib/auth-storage';
+import { getStoredUser, type StoredUser } from '@/lib/auth-storage';
+import { useAuth } from '@/context/AuthContext';
 
 export function Topbar() {
+  const auth = useAuth();
   const [user, setUser] = useState<StoredUser | null>(null);
 
   useEffect(() => {
@@ -15,15 +17,11 @@ export function Topbar() {
 
   const handleLogout = () => {
     try {
-      clearStoredSession();
-      localStorage.clear();
-      sessionStorage.clear();
+      auth.logout();
       toast.success('Logged out successfully');
-      // Use window.location for a full reload to clear all states
-      window.location.href = '/login';
     } catch (error) {
       console.error('Logout error:', error);
-      window.location.href = '/login';
+      auth.logout();
     }
   };
 

@@ -12,7 +12,8 @@ exports.submitRequest = async (req, res) => {
     });
   } catch (error) {
     console.error('[WORKFLOW SUBMIT ERROR]', error);
-    res.status(400).json({
+    const status = String(error.message || '').startsWith('Unauthorized:') ? 403 : 400;
+    res.status(status).json({
       success: false,
       message: error.message || 'Failed to submit request'
     });
@@ -56,7 +57,8 @@ exports.trusteeApprove = async (req, res) => {
       message: 'Request approved by trustee'
     });
   } catch (error) {
-    res.status(400).json({ success: false, error: error.message });
+    const status = String(error.message || '').startsWith('Unauthorized:') ? 403 : 400;
+    res.status(status).json({ success: false, error: error.message });
   }
 };
 
@@ -71,7 +73,8 @@ exports.trusteeReject = async (req, res) => {
       message: 'Request rejected'
     });
   } catch (error) {
-    res.status(400).json({ success: false, error: error.message });
+    const status = String(error.message || '').startsWith('Unauthorized:') ? 403 : 400;
+    res.status(status).json({ success: false, error: error.message });
   }
 };
 

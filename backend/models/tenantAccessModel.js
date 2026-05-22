@@ -59,11 +59,31 @@ class TenantAccessModel {
        FROM operator_assignments oa
        JOIN users u ON u.id = oa.operator_id
        JOIN temples t ON t.id = oa.temple_id
-       WHERE oa.trustee_id = ? AND oa.status = 'active'
+       WHERE oa.trustee_id = ? AND oa.status != 'removed'
        ORDER BY oa.created_at DESC`,
       [trusteeId]
     );
     return rows;
+  }
+
+  static async getOperatorAssignmentById(assignmentId) {
+    const [rows] = await db.query('SELECT * FROM operator_assignments WHERE id = ?', [assignmentId]);
+    return rows[0] || null;
+  }
+
+  static async updateOperatorAssignmentStatus(assignmentId, status) {
+    await db.query('UPDATE operator_assignments SET status = ? WHERE id = ?', [status, assignmentId]);
+  }
+
+  static async updateOperatorProfileStatus(operatorId, status, suspendedAt = null) {
+    await db.query(
+      'UPDATE operator_profiles SET status = ?, suspended_at = ? WHERE user_id = ?',
+      [status, suspendedAt, operatorId]
+    );
+  }
+
+  static async updateUserStatus(userId, status, isActive) {
+    await db.query('UPDATE users SET status = ?, is_active = ? WHERE id = ?', [status, isActive, userId]);
   }
 
   static async assignOperator({ trusteeId, operatorId, templeId }) {

@@ -3,12 +3,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { getStoredUser } from '@/lib/auth-storage';
+import { getStoredUser, normalizeRole } from '@/lib/auth-storage';
 import { 
   LayoutDashboard, 
   Building2, 
   CheckSquare, 
-  Calendar, 
   Heart, 
   Users, 
   Settings,
@@ -23,13 +22,13 @@ import {
 } from 'lucide-react';
 
 const navItems = [
-  { name: 'Dashboard', href: '/super-admin/dashboard', icon: LayoutDashboard, roles: ['admin'] },
-  { name: 'Trustee Reviews', href: '/trustee-applications', icon: ShieldCheck, roles: ['admin'] },
-  { name: 'Trustees', href: '/users', icon: Users, roles: ['admin'] },
-  { name: 'Platform Analytics', href: '/super-admin/dashboard', icon: BarChart3, roles: ['admin'] },
-  { name: 'Audit Logs', href: '/approvals', icon: FileClock, roles: ['admin'] },
-  { name: 'Emergency Access', href: '/settings', icon: Siren, roles: ['admin'] },
-  { name: 'Settings', href: '/settings', icon: Settings, roles: ['admin'] },
+  { name: 'Dashboard', href: '/super-admin/dashboard', icon: LayoutDashboard, roles: ['super_admin'] },
+  { name: 'Trustee Reviews', href: '/trustee-applications', icon: ShieldCheck, roles: ['super_admin'] },
+  { name: 'Trustees', href: '/users', icon: Users, roles: ['super_admin'] },
+  { name: 'Platform Analytics', href: '/super-admin/dashboard', icon: BarChart3, roles: ['super_admin'] },
+  { name: 'Audit Logs', href: '/approvals', icon: FileClock, roles: ['super_admin'] },
+  { name: 'Emergency Access', href: '/settings', icon: Siren, roles: ['super_admin'] },
+  { name: 'Settings', href: '/settings', icon: Settings, roles: ['super_admin'] },
 
   { name: 'Dashboard', href: '/trustee/dashboard', icon: LayoutDashboard, roles: ['trustee'] },
   { name: 'My Temples', href: '/temples', icon: Building2, roles: ['trustee'] },
@@ -58,7 +57,7 @@ export function Sidebar() {
 
   useEffect(() => {
     const user = getStoredUser();
-    setRole(typeof user?.role === 'string' ? user.role : null);
+    setRole(typeof user?.role === 'string' ? normalizeRole(user.role) : null);
     setIsSessionRestored(true);
   }, []);
 

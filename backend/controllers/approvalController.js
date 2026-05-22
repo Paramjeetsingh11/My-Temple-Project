@@ -39,9 +39,10 @@ exports.approve = async (req, res, next) => {
     let nextStatus = 'admin_approved';
     
     // Workflow: Trustee approves first (if submitted by operator), then Admin
-    if (req.user.role === 'trustee') {
+    const userRole = String(req.user.role || '').toUpperCase();
+    if (userRole === 'TRUSTEE') {
       nextStatus = 'trustee_approved';
-    } else if (req.user.role === 'admin') {
+    } else if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') {
       nextStatus = 'admin_approved';
     }
 

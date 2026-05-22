@@ -1,4 +1,5 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+const PUBLIC_APP_URL = process.env.NEXT_PUBLIC_PUBLIC_APP_URL || 'http://localhost:8081';
 
 /**
  * Standardized fetch wrapper that handles:
@@ -44,9 +45,10 @@ const fetchWithAuth = async (endpoint, options = {}) => {
       if (typeof window !== 'undefined') {
         localStorage.removeItem('token');
         localStorage.removeItem('user');
+        localStorage.removeItem('role');
         // Avoid redirect loop if already on login
-        if (window.location.pathname !== '/login') {
-          window.location.href = '/login';
+        if (!window.location.pathname.startsWith('/auth/')) {
+          window.location.href = `${PUBLIC_APP_URL}/login`;
         }
       }
       throw new Error('Unauthorized');
@@ -87,13 +89,14 @@ export const api = {
   getRoleRedirectPath: (role) => {
     switch (role) {
       case 'admin':
+      case 'super_admin':
         return '/super-admin/dashboard';
       case 'trustee':
         return '/trustee/dashboard';
       case 'operator':
         return '/operator/dashboard';
       default:
-        return '/login';
+        return `${PUBLIC_APP_URL}/login`;
     }
   },
 
@@ -148,14 +151,39 @@ export const api = {
   removeTrusteeOperator: (id) => fetchWithAuth(`/trustee/operators/${id}`, {
     method: 'DELETE'
   }),
+  suspendTrusteeOperator: (id) => fetchWithAuth(`/trustee/operators/${id}/suspend`, {
+    method: 'PATCH'
+  }),
+  reactivateTrusteeOperator: (id) => fetchWithAuth(`/trustee/operators/${id}/reactivate`, {
+    method: 'PATCH'
+  }),
   getOperatorTemples: () => fetchWithAuth('/operator/temples'),
+  getPlatformAuditLogs: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== ''))
+    ).toString();
+    return fetchWithAuth(`/super-admin/audit-logs${qs ? '?' + qs : ''}`);
+  },
 
   // Trustee onboarding
-  submitTrusteeApplication: (data) => fetchWithAuth('/trustee-applications', {
+  submitTrusteeApplication: (data) => fetchWithAuth('/trustee/apply', {
     method: 'POST',
     body: JSON.stringify(data)
   }),
-  getTrusteeApplications: () => fetchWithAuth('/trustee-applications'),
+  getTrusteeApplications: () => fetchWithAuth('/super-admin/trustee-applications'),
+  approveTrusteeApplication: (id) => fetchWithAuth(`/super-admin/trustee-applications/${id}/approve`, {
+    method: 'PATCH'
+  }),
+  rejectTrusteeApplication: (id, reason) => fetchWithAuth(`/super-admin/trustee-applications/${id}/reject`, {
+    method: 'PATCH',
+    body: JSON.stringify({ reason })
+  }),
+  suspendTrusteeApplication: (id) => fetchWithAuth(`/super-admin/trustee-applications/${id}/suspend`, {
+    method: 'PATCH'
+  }),
+  reactivateTrusteeApplication: (id) => fetchWithAuth(`/super-admin/trustee-applications/${id}/reactivate`, {
+    method: 'PATCH'
+  }),
   reviewTrusteeApplication: (id, data) => fetchWithAuth(`/trustee-applications/${id}/review`, {
     method: 'PUT',
     body: JSON.stringify(data)

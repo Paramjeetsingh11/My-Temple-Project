@@ -4,39 +4,36 @@ import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
-import { clearStoredSession, getStoredToken, getStoredUser } from '@/lib/auth-storage';
+import { clearStoredSession, getRoleRedirectPath, isStaffRole, normalizeRole, redirectToUnifiedLogin } from '@/lib/auth-storage';
+import { useAuth } from '@/context/AuthContext';
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname() || '';
   const [isAuthChecked, setIsAuthChecked] = useState(false);
+  const auth = useAuth();
 
   useEffect(() => {
     try {
-      const token = getStoredToken();
-      const user = getStoredUser();
       const isPublicPage = pathname === '/login' || pathname.startsWith('/auth/');
       const markAuthChecked = () => {
-        console.log('[AUTH] Sync complete. Token present:', !!token);
+        console.log('[AUTH] Sync complete. Token present:', !!auth.token);
         setTimeout(() => setIsAuthChecked(true), 100); // Small delay for browser storage stability
       };
 
-      if (!token && !isPublicPage) {
-        console.log('[AUTH] No token found, redirecting to login');
-        router.push('/login');
-      } else if (token) {
-        // Route protection logic
-        const staffRoles = ['admin', 'trustee', 'operator'];
-        const currentRole = typeof user?.role === 'string' ? user.role : null;
+      if (auth.hydrating) return;
 
-        if (!user || !currentRole || !staffRoles.includes(currentRole)) {
+      if (!auth.token && !isPublicPage) {
+        console.log('[AUTH] No token found, redirecting to login');
+        redirectToUnifiedLogin(pathname);
+      } else if (auth.token) {
+        // Route protection logic
+        const currentRole = normalizeRole(auth.user?.role);
+
+        if (!auth.user || !currentRole || !isStaffRole(currentRole)) {
           console.log('[AUTH] Non-staff user detected, redirecting to app');
           clearStoredSession();
-          if (user) {
-            window.location.href = 'tirthakshetra://';
-          } else {
-            router.push('/login');
-          }
+          redirectToUnifiedLogin(pathname);
           return;
         }
 
@@ -45,7 +42,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         const trusteeOnlyPaths = ['/operators', '/bookings', '/donations'];
         const operationalPaths = ['/temples', '/aarti', '/events', '/operators'];
         const roleDashboards: Record<string, string> = {
-          admin: '/super-admin/dashboard',
+          super_admin: '/super-admin/dashboard',
           trustee: '/trustee/dashboard',
           operator: '/operator/dashboard',
         };
@@ -61,8 +58,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           return;
         }
         
-        if (currentRole === 'admin' && operationalPaths.includes(pathname)) {
-          router.push(roleDashboards.admin);
+        if (currentRole === 'super_admin' && operationalPaths.includes(pathname)) {
+          router.push(roleDashboards.super_admin);
           return;
         }
 
@@ -80,7 +77,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
         if (pathname === '/login') {
           console.log('[AUTH] Token found on login page, redirecting to home');
-          router.push(roleDashboards[currentRole] || '/');
+          router.push(getRoleRedirectPath(currentRole));
           markAuthChecked();
         } else {
           markAuthChecked();
@@ -93,9 +90,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       clearStoredSession();
       setIsAuthChecked(true);
     }
-  }, [pathname, router]);
+  }, [pathname, router, auth.hydrating, auth.token, auth.user]);
 
-  if (!isAuthChecked && !pathname.startsWith('/auth/') && pathname !== '/login') {
+  if ((auth.hydrating || !isAuthChecked) && !pathname.startsWith('/auth/') && pathname !== '/login') {
     return <div className="h-screen w-screen flex items-center justify-center bg-gray-50">Loading...</div>;
   }
 

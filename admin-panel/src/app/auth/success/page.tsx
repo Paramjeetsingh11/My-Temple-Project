@@ -5,11 +5,13 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
-
+import { getRoleRedirectPath, isStaffRole, normalizeRole, storeSession } from '@/lib/auth-storage';
+import { useAuth } from '@/context/AuthContext';
 function AuthSuccessContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [error, setError] = useState<string | null>(null);
+  const auth = useAuth();
 
   useEffect(() => {
     const handleAuth = () => {
@@ -26,13 +28,23 @@ function AuthSuccessContent() {
         try {
           const user = JSON.parse(decodeURIComponent(userStr));
           
-          if (user.role === 'admin' || user.role === 'trustee' || user.role === 'operator') {
-            // Store token and user info for staff
-            localStorage.setItem('token', token);
-            localStorage.setItem('user', JSON.stringify(user));
+          const role = normalizeRole(user.role);
+          if (isStaffRole(role)) {
+            // Fix: Store token via AuthContext to ensure state updates before redirect
+            auth.setSession(token, { ...user, role });
+            
+            console.log("TOKEN STORED");
+            console.log("AUTH STATE UPDATED");
             
             toast.success('Login successful!');
-            router.push(user.redirectPath || (user.role === 'admin' ? '/super-admin/dashboard' : user.role === 'trustee' ? '/trustee/dashboard' : '/operator/dashboard'));
+            
+            const redirectTo = user.redirectPath || getRoleRedirectPath(role);
+            console.log("REDIRECTING:", redirectTo);
+            
+            // Short delay to ensure context propagates and localStorage settles
+            setTimeout(() => {
+              router.replace(redirectTo);
+            }, 100);
           } else {
             // Normal user trying to log into admin panel
             toast.success('Redirecting to the app...');

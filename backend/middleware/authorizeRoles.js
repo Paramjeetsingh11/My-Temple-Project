@@ -4,10 +4,29 @@
  */
 
 const ROLE_MAP = {
-  'SUPER_ADMIN': 'admin',
-  'TRUSTEE': 'trustee',
-  'OPERATOR': 'operator',
-  'USER': 'user'
+  'SUPER_ADMIN': 'SUPER_ADMIN',
+  'ADMIN': 'SUPER_ADMIN',
+  'TRUSTEE': 'TRUSTEE',
+  'OPERATOR': 'OPERATOR',
+  'USER': 'DEVOTEE',
+  'DEVOTEE': 'DEVOTEE'
+};
+
+const normalizeDbRole = (role) => {
+  switch (String(role || '').toUpperCase()) {
+    case 'SUPER_ADMIN':
+    case 'ADMIN':
+      return 'SUPER_ADMIN';
+    case 'DEVOTEE':
+    case 'USER':
+      return 'DEVOTEE';
+    case 'TRUSTEE':
+      return 'TRUSTEE';
+    case 'OPERATOR':
+      return 'OPERATOR';
+    default:
+      return role ? String(role).toUpperCase() : 'DEVOTEE';
+  }
 };
 
 const authorizeRoles = (...allowedRoles) => {
@@ -21,10 +40,10 @@ const authorizeRoles = (...allowedRoles) => {
       });
     }
 
-    const userRole = req.user.role; // Database role value (e.g., 'admin')
+    const userRole = normalizeDbRole(req.user.role); // Database role value (e.g., 'admin')
     
     // Convert allowed high-level roles to DB values
-    const allowedDbRoles = allowedRoles.map(role => ROLE_MAP[role] || role);
+    const allowedDbRoles = allowedRoles.map(role => normalizeDbRole(ROLE_MAP[role] || role));
 
     const hasAccess = allowedDbRoles.includes(userRole);
 

@@ -3,11 +3,16 @@ const jwt = require('jsonwebtoken');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'super_secret_jwt_key_123';
 
-const mockUser = (role) => ({
-  id: 1,
-  email: `test_${role}@example.com`,
-  role: role
-});
+const seededUsers = {
+  admin: { id: 1, email: 'admin@example.com', role: 'admin' },
+  SUPER_ADMIN: { id: 1, email: 'admin@example.com', role: 'SUPER_ADMIN' },
+  trustee: { id: 2, email: 'trustee@example.com', role: 'trustee' },
+  TRUSTEE: { id: 2, email: 'trustee@example.com', role: 'TRUSTEE' },
+  operator: { id: 3, email: 'operator@example.com', role: 'operator' },
+  user: { id: 4, email: 'user@example.com', role: 'user' }
+};
+
+const mockUser = (role) => seededUsers[role];
 
 const generateToken = (user) => jwt.sign(user, JWT_SECRET, { expiresIn: '1h' });
 
@@ -45,14 +50,18 @@ const testMiddleware = async (name, middleware, req, expectedStatus) => {
   
   if (!passed) {
       console.log(`   Detail: ${JSON.stringify(res.body)}`);
+      throw new Error(`RBAC test failed: ${name}`);
   }
 };
 
 async function runTests() {
   console.log('--- Starting RBAC Middleware Tests ---');
 
+  // Verify that both legacy lowercase and uppercase role tokens normalize correctly to standard uppercase
   const adminToken = generateToken(mockUser('admin'));
+  const superAdminToken = generateToken(mockUser('SUPER_ADMIN'));
   const trusteeToken = generateToken(mockUser('trustee'));
+  const trusteeUpperToken = generateToken(mockUser('TRUSTEE'));
   const operatorToken = generateToken(mockUser('operator'));
   const userToken = generateToken(mockUser('user'));
   const invalidToken = 'not.a.real.token';
@@ -63,33 +72,46 @@ async function runTests() {
   await testMiddleware('verifyToken with invalid token', verifyToken, createMockReq(invalidToken), 401);
 
   // 2. adminOnly Tests
-  const adminReq = createMockReq(adminToken);
-  verifyToken(adminReq, {}, () => {}); // Pre-verify to attach user
-  await testMiddleware('adminOnly - Admin User', adminOnly, adminReq, 200);
+  const adminReq = createMockReq(superAdminToken);
+  await verifyToken(adminReq, createMockRes(), () => {}); // Pre-verify to attach user
+  await testMiddleware('adminOnly - SUPER_ADMIN User', adminOnly, adminReq, 200);
 
-  const trusteeReqAsAdmin = createMockReq(trusteeToken);
-  verifyToken(trusteeReqAsAdmin, {}, () => {});
-  await testMiddleware('adminOnly - Trustee User', adminOnly, trusteeReqAsAdmin, 403);
+  const adminReqLegacy = createMockReq(adminToken);
+  await verifyToken(adminReqLegacy, createMockRes(), () => {}); // Pre-verify to attach user
+  await testMiddleware('adminOnly - admin (legacy) User', adminOnly, adminReqLegacy, 200);
+
+  const trusteeReqAsAdmin = createMockReq(trusteeUpperToken);
+  await verifyToken(trusteeReqAsAdmin, createMockRes(), () => {});
+  await testMiddleware('adminOnly - TRUSTEE User', adminOnly, trusteeReqAsAdmin, 403);
 
   // 3. trusteeOnly Tests
-  const trusteeReq = createMockReq(trusteeToken);
-  verifyToken(trusteeReq, {}, () => {});
-  await testMiddleware('trusteeOnly - Trustee User', trusteeOnly, trusteeReq, 200);
+  const trusteeReq = createMockReq(trusteeUpperToken);
+  await verifyToken(trusteeReq, createMockRes(), () => {});
+  await testMiddleware('trusteeOnly - TRUSTEE User', trusteeOnly, trusteeReq, 200);
+
+  const trusteeReqLegacy = createMockReq(trusteeToken);
+  await verifyToken(trusteeReqLegacy, createMockRes(), () => {});
+  await testMiddleware('trusteeOnly - trustee (legacy) User', trusteeOnly, trusteeReqLegacy, 200);
 
   const operatorReqAsTrustee = createMockReq(operatorToken);
-  verifyToken(operatorReqAsTrustee, {}, () => {});
-  await testMiddleware('trusteeOnly - Operator User', trusteeOnly, operatorReqAsTrustee, 403);
+  await verifyToken(operatorReqAsTrustee, createMockRes(), () => {});
+  await testMiddleware('trusteeOnly - OPERATOR User', trusteeOnly, operatorReqAsTrustee, 403);
 
   // 4. operatorOnly Tests
   const operatorReq = createMockReq(operatorToken);
-  verifyToken(operatorReq, {}, () => {});
-  await testMiddleware('operatorOnly - Operator User', operatorOnly, operatorReq, 200);
+  await verifyToken(operatorReq, createMockRes(), () => {});
+  await testMiddleware('operatorOnly - OPERATOR User', operatorOnly, operatorReq, 200);
 
   const userReqAsOperator = createMockReq(userToken);
-  verifyToken(userReqAsOperator, {}, () => {});
+  await verifyToken(userReqAsOperator, createMockRes(), () => {});
   await testMiddleware('operatorOnly - Regular User', operatorOnly, userReqAsOperator, 403);
 
   console.log('--- RBAC Tests Completed ---');
 }
 
-runTests().catch(console.error);
+runTests()
+  .then(() => process.exit(0))
+  .catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });

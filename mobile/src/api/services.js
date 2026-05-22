@@ -82,7 +82,7 @@ export const notificationService = {
 
 export const trusteeApplicationService = {
   submit: async (payload) => {
-    const response = await apiClient.post('/trustee-applications', payload);
+    const response = await apiClient.post('/trustee/apply', payload);
     return response.data;
   }
 };
@@ -106,6 +106,10 @@ export const authService = {
   },
   verifyLoginOtp: async (email, otp) => {
     const response = await apiClient.post('/auth/verify-login-otp', { email, otp });
+    return response.data;
+  },
+  verifyOtp: async (email, otp) => {
+    const response = await apiClient.post('/auth/verify-otp', { email, otp });
     return response.data;
   },
   googleLogin: async (platformRedirectUri) => {
@@ -135,6 +139,6 @@ export const authService = {
   },
   getMe: async () => {
     const response = await apiClient.get('/auth/me');
-    return response.data;
+    return response.data?.user || response.data;
   }
 };

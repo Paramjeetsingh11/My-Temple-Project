@@ -4,19 +4,18 @@ import { MotiView, MotiText } from 'moti';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS } from '../utils/theme';
 import { StatusBar } from 'expo-status-bar';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import apiClient from '../api/client';
 import { redirectAfterAuth } from '../utils/authRouting';
+import { useAuth } from '../context/AuthContext';
 
 const SplashScreen = ({ navigation }) => {
+  const { hydrateSession } = useAuth();
+
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        const token = await AsyncStorage.getItem('token');
-        if (token) {
-          apiClient.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-          const response = await apiClient.get('/auth/me');
-          redirectAfterAuth(navigation, response.data);
+        const user = await hydrateSession();
+        if (user) {
+          redirectAfterAuth(navigation, user);
         } else {
           navigation.replace('Landing');
         }
@@ -29,7 +28,7 @@ const SplashScreen = ({ navigation }) => {
       checkAuth();
     }, 2600);
     return () => clearTimeout(timer);
-  }, [navigation]);
+  }, [navigation, hydrateSession]);
 
 
   return (
