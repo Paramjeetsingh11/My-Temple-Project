@@ -3,12 +3,13 @@ const { db } = require('../config/db');
 class TenantAccessModel {
   static async getTrusteeTemples(trusteeId) {
     const [rows] = await db.query(
-      `SELECT t.*
+      `SELECT t.*, u.name AS owner_trustee_name, u.email AS owner_trustee_email
        FROM temples t
-       JOIN trustee_temples tt ON tt.temple_id = t.id
-       WHERE tt.trustee_id = ? AND tt.ownership_status = 'active'
+       LEFT JOIN trustee_temples tt ON tt.temple_id = t.id
+       LEFT JOIN users u ON u.id = t.owner_trustee_id
+       WHERE (t.owner_trustee_id = ? OR (tt.trustee_id = ? AND tt.ownership_status IN ('active', 'ACTIVE')))
        ORDER BY t.created_at DESC`,
-      [trusteeId]
+      [trusteeId, trusteeId]
     );
     return rows;
   }
@@ -27,9 +28,27 @@ class TenantAccessModel {
 
   static async isTrusteeTempleOwner(trusteeId, templeId) {
     const [rows] = await db.query(
-      `SELECT id FROM trustee_temples
-       WHERE trustee_id = ? AND temple_id = ? AND ownership_status = 'active'`,
-      [trusteeId, templeId]
+      `SELECT t.id
+       FROM temples t
+       LEFT JOIN trustee_temples tt ON tt.temple_id = t.id
+       WHERE t.id = ?
+         AND (t.owner_trustee_id = ? OR (tt.trustee_id = ? AND tt.ownership_status IN ('active', 'ACTIVE')))
+       LIMIT 1`,
+      [templeId, trusteeId, trusteeId]
+    );
+    return rows.length > 0;
+  }
+
+  static async canAccessTemple(user, templeId) {
+    const role = String(user?.role || '').toUpperCase();
+    if (role === 'SUPER_ADMIN' || role === 'ADMIN') return true;
+    if (role === 'TRUSTEE') return this.isTrusteeTempleOwner(user.id, templeId);
+    if (role === 'OPERATOR') return this.isOperatorAssigned(user.id, templeId);
+    const [rows] = await db.query(
+      `SELECT id FROM temples
+       WHERE id = ? AND (status IN ('published', 'ACTIVE') OR visibility = 'public')
+       LIMIT 1`,
+      [templeId]
     );
     return rows.length > 0;
   }
@@ -45,8 +64,10 @@ class TenantAccessModel {
 
   static async getTrusteeForTemple(templeId) {
     const [rows] = await db.query(
-      `SELECT trustee_id FROM trustee_temples
-       WHERE temple_id = ? AND ownership_status = 'active'
+      `SELECT COALESCE(t.owner_trustee_id, tt.trustee_id) AS trustee_id
+       FROM temples t
+       LEFT JOIN trustee_temples tt ON tt.temple_id = t.id AND tt.ownership_status IN ('active', 'ACTIVE')
+       WHERE t.id = ?
        LIMIT 1`,
       [templeId]
     );

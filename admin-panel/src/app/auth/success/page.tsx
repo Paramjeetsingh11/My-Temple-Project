@@ -5,15 +5,30 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { getRoleRedirectPath, isStaffRole, normalizeRole, storeSession } from '@/lib/auth-storage';
+import { clearStoredSession, getRoleRedirectPath, isStaffRole, normalizeRole } from '@/lib/auth-storage';
 import { useAuth } from '@/context/AuthContext';
+
+const decodeJwtRole = (value: string | null) => {
+  try {
+    const payload = value?.split?.('.')[1];
+    if (!payload || typeof window === 'undefined') return null;
+    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const decoded = JSON.parse(window.atob(base64));
+    return decoded.role || decoded.Role || decoded.userRole || decoded.user_type || decoded.accountType || null;
+  } catch {
+    return null;
+  }
+};
+
 function AuthSuccessContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [error, setError] = useState<string | null>(null);
-  const auth = useAuth();
+  const { hydrating, setSession } = useAuth();
 
   useEffect(() => {
+    if (hydrating) return;
+
     const handleAuth = () => {
       const token = searchParams.get('token');
       const userStr = searchParams.get('user');
@@ -31,15 +46,17 @@ function AuthSuccessContent() {
           const role = normalizeRole(user.role);
           if (isStaffRole(role)) {
             // Fix: Store token via AuthContext to ensure state updates before redirect
-            auth.setSession(token, { ...user, role });
+            clearStoredSession();
+            setSession(token, { ...user, role });
             
-            console.log("TOKEN STORED");
-            console.log("AUTH STATE UPDATED");
+            console.log('AUTH ROLE:', user.role);
+            console.log('JWT ROLE:', decodeJwtRole(token));
+            console.log('STORED ROLE:', role);
             
             toast.success('Login successful!');
             
-            const redirectTo = user.redirectPath || getRoleRedirectPath(role);
-            console.log("REDIRECTING:", redirectTo);
+            const redirectTo = getRoleRedirectPath(role);
+            console.log('REDIRECT TARGET:', redirectTo);
             
             // Short delay to ensure context propagates and localStorage settles
             setTimeout(() => {
@@ -63,7 +80,7 @@ function AuthSuccessContent() {
     };
 
     handleAuth();
-  }, [searchParams, router]);
+  }, [hydrating, searchParams, router, setSession]);
 
   return (
     <Card className="w-full max-w-md border-none shadow-2xl overflow-hidden">

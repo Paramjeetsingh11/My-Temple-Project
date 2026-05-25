@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, SafeAreaView, TouchableOpacity, TextInput, ActivityIndicator } from 'react-native';
+import { View, Text, SafeAreaView, TouchableOpacity, TextInput } from 'react-native';
 import { MotiView } from 'moti';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS } from '../utils/theme';
@@ -7,9 +7,12 @@ import AnimatedButton from '../components/AnimatedButton';
 import { ShieldCheck, ChevronLeft } from 'lucide-react-native';
 import { authService } from '../api/services';
 import { Snackbar } from 'react-native-paper';
+import { useAuth } from '../context/AuthContext';
+import { redirectAfterAuth } from '../utils/authRouting';
 
 const VerifyOtpScreen = ({ route, navigation }) => {
   const { email, purpose } = route.params || {};
+  const auth = useAuth();
   const [loading, setLoading] = useState(false);
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [timer, setTimer] = useState(300);
@@ -41,10 +44,11 @@ const VerifyOtpScreen = ({ route, navigation }) => {
         showMsg("Email verified! You can now login.", "success");
         setTimeout(() => navigation.navigate('Login'), 1500);
       } else {
-        const authData = await authService.verifyLoginOtp(email, otpString);
-        // ... handle session storage if needed, but usually login screen handles this
+        const authData = await auth.verifyOtp(email, otpString);
         showMsg("Login successful!", "success");
-        setTimeout(() => navigation.replace('MainTabs'), 1000);
+        setTimeout(() => {
+          redirectAfterAuth(navigation, authData.user);
+        }, 1000);
       }
     } catch (err) {
       showMsg(err.response?.data?.error || "Verification failed", "error");
@@ -60,7 +64,7 @@ const VerifyOtpScreen = ({ route, navigation }) => {
       await authService.resendOtp(email, purpose || 'login');
       setTimer(300);
       showMsg("New OTP sent successfully", "success");
-    } catch (err) {
+    } catch (_err) {
       showMsg("Failed to resend OTP", "error");
     } finally {
       setLoading(false);

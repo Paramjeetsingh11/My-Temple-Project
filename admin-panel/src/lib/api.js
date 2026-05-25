@@ -102,6 +102,7 @@ export const api = {
 
   getStats: () => fetchWithAuth('/stats'),
   getTemples: () => fetchWithAuth('/temples'),
+  getMyTemples: () => fetchWithAuth('/temples/my'),
   getApprovals: () => fetchWithAuth('/approvals'),
   getAartis: () => fetchWithAuth('/aarti'),
   getAartiById: (id) => fetchWithAuth(`/aarti/${id}`),
@@ -116,6 +117,31 @@ export const api = {
   updateTemple: (id, data) => fetchWithAuth(`/temples/${id}`, {
     method: 'PUT',
     body: JSON.stringify(data)
+  }),
+
+  submitTemple: (id) => fetchWithAuth(`/temples/${id}/submit`, {
+    method: 'PATCH'
+  }),
+
+  approveTemple: (id) => fetchWithAuth(`/temples/${id}/approve`, {
+    method: 'PATCH'
+  }),
+
+  suspendTemple: (id) => fetchWithAuth(`/temples/${id}/suspend`, {
+    method: 'PATCH'
+  }),
+
+  archiveTemple: (id) => fetchWithAuth(`/temples/${id}/archive`, {
+    method: 'PATCH'
+  }),
+
+  reactivateTemple: (id) => fetchWithAuth(`/temples/${id}/reactivate`, {
+    method: 'PATCH'
+  }),
+
+  transferTemple: (id, newOwnerTrusteeId) => fetchWithAuth(`/temples/${id}/transfer`, {
+    method: 'PATCH',
+    body: JSON.stringify({ new_owner_trustee_id: newOwnerTrusteeId })
   }),
 
   approveUpdate: (id) => fetchWithAuth(`/approvals/${id}/approve`, {

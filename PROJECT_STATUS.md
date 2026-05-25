@@ -1,7 +1,90 @@
 # Tirtha Kshetra Digital Platform - Project Status
 
 ## Current Development Phase
-Phase R1 - Trustee Onboarding System (MIGRATED TO REAL PROJECT AND VERIFIED)
+Phase 6B.1 - Temple Registry & Temple Ownership System (COMPLETE)
+
+---
+
+## Phase 6B.1 - Temple Registry & Temple Ownership System
+Date: 2026-05-23
+
+### Features Implemented
+- Added formal temple ownership with `owner_trustee_id` as the canonical owner field while preserving existing `trustee_temples` compatibility.
+- Implemented trustee-only temple creation, owned temple listing, editing, ownership display, and submit-for-approval workflow.
+- Implemented Super Admin temple registry actions: approve, suspend, archive, reactivate, and transfer ownership.
+- Added strict backend ownership enforcement for trustees and assigned-temple enforcement for operators.
+- Preserved Super Admin bypass and public temple compatibility for published/active public temples.
+
+### APIs Added
+- `GET /api/temples/my`
+- `PATCH /api/temples/:id/submit`
+- `PATCH /api/temples/:id/approve`
+- `PATCH /api/temples/:id/suspend`
+- `PATCH /api/temples/:id/archive`
+- `PATCH /api/temples/:id/reactivate`
+- `PATCH /api/temples/:id/transfer`
+
+### Database Changes
+- Added non-destructive migration: `backend/migrate_phase6b1.js`.
+- Added `temples.slug`, `district`, `state`, `country`, `owner_trustee_id`, and `updated_at`.
+- Extended temple lifecycle status support while retaining legacy values (`draft`, `published`, `archived`) for backward compatibility.
+- Added indexes for owner, status, and slug.
+- Backfilled `owner_trustee_id` from `trustee_temples` / `trustee_id` where possible.
+
+### Security Updates
+- Trustee access now resolves through canonical ownership plus legacy ownership links.
+- Cross-tenant trustee view/edit attempts return `403`.
+- Operator temple access remains limited to active assignments.
+- Ownership transfer updates both canonical owner and legacy trustee ownership records.
+
+### Audit Events Added
+- `TEMPLE_CREATED`
+- `TEMPLE_UPDATED`
+- `TEMPLE_SUBMITTED`
+- `TEMPLE_APPROVED`
+- `TEMPLE_SUSPENDED`
+- `TEMPLE_REACTIVATED`
+- `TEMPLE_ARCHIVED`
+- `TEMPLE_TRANSFERRED`
+
+### UI Screens Added / Enhanced
+- Enhanced `admin-panel/src/app/temples/page.tsx` into a role-aware Temple Registry / My Temples page.
+- Trustee view supports create, edit, status view, submit for approval, ownership display, and image upload.
+- Super Admin view supports status filtering, search, lifecycle actions, and ownership transfer.
+- Added Super Admin sidebar entry for Temple Registry.
+
+### Tests Executed
+| Command | Result |
+| :--- | :--- |
+| `node migrate_phase6b1.js` | PASSED |
+| `node test-rbac.js` | PASSED |
+| `node test-auth-flow.js` | PASSED |
+| `node test-admin-reject.js` | PASSED |
+| `node verify-enterprise-workflow.js` | PASSED |
+| `node test-phase6a.js` | PASSED |
+| `node test-phase6b1.js` | PASSED |
+| `admin-panel npm run lint` | PASSED with existing warnings, 0 errors |
+| `admin-panel npm run build` | PASSED |
+| `mobile npm run lint` | PASSED with existing warnings, 0 errors |
+| `backend npm run lint` | NOT AVAILABLE - package has no `lint` script |
+| `backend npm run build` | NOT AVAILABLE - package has no `build` script |
+| `mobile npm run build` | NOT AVAILABLE - package has no `build` script |
+
+### Regression Validation Results
+- Authentication, OTP registration/login, session validation, and resend OTP passed.
+- RBAC middleware passed for Super Admin, Trustee, Operator, and Devotee.
+- Trustee onboarding and admin rejection workflow regression passed.
+- Enterprise content workflow regression passed.
+- Phase 6A operator assignment, suspension, reactivation, tenant isolation, and audit logging passed.
+- Admin production build passed.
+
+### Remaining Tasks
+- Backend and mobile packages still lack `build` scripts; backend also lacks a `lint` script.
+- Existing admin/mobile lint warnings remain but do not block lint exit status.
+- Full browser E2E coverage for every registry action is still recommended before production rollout.
+
+### Next Recommended Phase
+Phase 6B.2: Temple content permission expansion using the new `owner_trustee_id` foundation for events, aarti schedules, donations, bookings, media, and operator content submissions.
 
 ---
 

@@ -1,6 +1,61 @@
 const { db } = require('../config/db');
 const jwt = require('jsonwebtoken');
 const TenantAccessModel = require('../models/tenantAccessModel');
+const AuditService = require('../services/auditService');
+
+const normalizeRole = (role) => String(role || '').toUpperCase();
+
+const createSlug = (name) => String(name || '')
+  .trim()
+  .toLowerCase()
+  .replace(/[^a-z0-9]+/g, '-')
+  .replace(/^-+|-+$/g, '')
+  .slice(0, 240);
+
+const normalizeTempleStatus = (status) => {
+  const map = {
+    draft: 'DRAFT',
+    pending_review: 'PENDING_APPROVAL',
+    published: 'ACTIVE',
+    archived: 'ARCHIVED'
+  };
+  return map[String(status || '').toLowerCase()] || status || 'DRAFT';
+};
+
+const toDbStatus = (status) => {
+  if (status === 'DRAFT') return 'draft';
+  if (status === 'ARCHIVED') return 'archived';
+  return status;
+};
+
+const getTemple = async (id) => {
+  const [rows] = await db.query(
+    `SELECT t.*, u.name AS owner_trustee_name, u.email AS owner_trustee_email
+     FROM temples t
+     LEFT JOIN users u ON u.id = t.owner_trustee_id
+     WHERE t.id = ?`,
+    [id]
+  );
+  return rows[0] || null;
+};
+
+const requireTempleAccess = async (req, res, templeId, action = 'access') => {
+  const role = normalizeRole(req.user?.role);
+  if (role === 'SUPER_ADMIN' || role === 'ADMIN') return true;
+
+  if (role === 'TRUSTEE') {
+    const ownsTemple = await TenantAccessModel.isTrusteeTempleOwner(req.user.id, templeId);
+    if (ownsTemple) return true;
+  }
+
+  if (role === 'OPERATOR') {
+    const isAssigned = await TenantAccessModel.isOperatorAssigned(req.user.id, templeId);
+    if (isAssigned && action === 'view') return true;
+  }
+
+  res.status(403).json({ success: false, message: 'Unauthorized: temple is outside your permitted scope' });
+  return false;
+};
 
 const getOptionalUser = (req) => {
   if (req.user) return req.user;
@@ -20,7 +75,9 @@ exports.getAllTemples = async (req, res, next) => {
     const currentUser = getOptionalUser(req) || {};
     const { role, id: userId } = currentUser;
     
-    let query = 'SELECT * FROM temples';
+    let query = `SELECT t.*, u.name AS owner_trustee_name, u.email AS owner_trustee_email
+                 FROM temples t
+                 LEFT JOIN users u ON u.id = t.owner_trustee_id`;
     let params = [];
     let conditions = [];
 
@@ -30,28 +87,29 @@ exports.getAllTemples = async (req, res, next) => {
       params.push(`%${q}%`, `%${q}%`);
     }
 
-    const userRole = String(role || '').toUpperCase();
+    const userRole = normalizeRole(role);
     if (userRole === 'TRUSTEE') {
-      conditions.push('id IN (SELECT temple_id FROM trustee_temples WHERE trustee_id = ? AND ownership_status = "active")');
+      conditions.push('(t.owner_trustee_id = ? OR t.id IN (SELECT temple_id FROM trustee_temples WHERE trustee_id = ? AND ownership_status IN ("active", "ACTIVE")))');
+      params.push(userId);
       params.push(userId);
     } else if (userRole === 'OPERATOR') {
-      conditions.push('id IN (SELECT temple_id FROM operator_assignments WHERE operator_id = ? AND status = "active")');
+      conditions.push('t.id IN (SELECT temple_id FROM operator_assignments WHERE operator_id = ? AND status = "active")');
       params.push(userId);
     } else if (userRole !== 'SUPER_ADMIN' && userRole !== 'ADMIN') {
-      conditions.push('status = "published" AND visibility = "public"');
+      conditions.push('t.status IN ("published", "ACTIVE") AND t.visibility = "public"');
     }
 
     if (conditions.length > 0) {
       query += ' WHERE ' + conditions.join(' AND ');
     }
 
-    query += ' ORDER BY created_at DESC';
+    query += ' ORDER BY t.created_at DESC';
     const [temples] = await db.query(query, params);
     
     res.json({
       success: true,
       message: "Temples retrieved successfully",
-      data: temples
+      data: temples.map((temple) => ({ ...temple, lifecycle_status: normalizeTempleStatus(temple.status) }))
     });
   } catch (err) {
     res.status(500).json({
@@ -64,17 +122,25 @@ exports.getAllTemples = async (req, res, next) => {
 
 exports.getTempleById = async (req, res, next) => {
   try {
-    const [rows] = await db.query('SELECT * FROM temples WHERE id = ?', [req.params.id]);
-    if (rows.length === 0) {
+    const temple = await getTemple(req.params.id);
+    if (!temple) {
       return res.status(404).json({ 
         success: false, 
         message: 'Temple not found' 
       });
     }
+    const currentUser = getOptionalUser(req);
+    if (currentUser) {
+      req.user = currentUser;
+      const allowed = await requireTempleAccess(req, res, req.params.id, 'view');
+      if (!allowed) return;
+    } else if (!(normalizeTempleStatus(temple.status) === 'ACTIVE' && temple.visibility === 'public') && temple.status !== 'published') {
+      return res.status(403).json({ success: false, message: 'Temple is not publicly available' });
+    }
     res.json({
       success: true,
       message: "Temple details retrieved",
-      data: rows[0]
+      data: { ...temple, lifecycle_status: normalizeTempleStatus(temple.status) }
     });
   } catch (err) {
     res.status(500).json({
@@ -105,19 +171,41 @@ exports.getRoomsByTemple = async (req, res, next) => {
 
 exports.createTemple = async (req, res, next) => {
   try {
-    const { name, location, description, image } = req.body;
+    const {
+      name,
+      location,
+      description = null,
+      image = null,
+      district = null,
+      state = null,
+      country = 'India',
+      latitude = null,
+      longitude = null
+    } = req.body;
+    const slug = createSlug(req.body.slug || name);
     const [result] = await db.query(
-      'INSERT INTO temples (name, location, description, image, created_by, trustee_id, status, visibility) VALUES (?, ?, ?, ?, ?, ?, "published", "public")',
-      [name, location, description, image, req.user.id, req.user.id]
+      `INSERT INTO temples
+       (name, slug, location, district, state, country, description, image, latitude, longitude,
+        created_by, trustee_id, owner_trustee_id, ownership_status, status, visibility)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', 'draft', 'private')`,
+      [name, slug, location, district, state, country, description, image, latitude, longitude, req.user.id, req.user.id, req.user.id]
     );
     await db.query(
-      'INSERT IGNORE INTO trustee_temples (trustee_id, temple_id) VALUES (?, ?)',
+      'INSERT IGNORE INTO trustee_temples (trustee_id, temple_id, ownership_status) VALUES (?, ?, "active")',
       [req.user.id, result.insertId]
     ).catch(() => {});
+    await AuditService.logAction({
+      actorId: req.user.id,
+      actorRole: normalizeRole(req.user.role),
+      actionType: 'TEMPLE_CREATED',
+      entityType: 'temple',
+      entityId: result.insertId,
+      metadata: { ownerTrusteeId: req.user.id, status: 'DRAFT' }
+    });
     res.status(201).json({ 
       success: true,
       message: "Temple created successfully",
-      data: { id: result.insertId, name, location, description, image } 
+      data: { id: result.insertId, name, slug, location, description, image, owner_trustee_id: req.user.id, status: 'DRAFT' } 
     });
   } catch (err) {
     res.status(500).json({
@@ -131,24 +219,41 @@ exports.createTemple = async (req, res, next) => {
 exports.updateTemple = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { name, location, description, image } = req.body;
+    const {
+      name,
+      location,
+      description = null,
+      image = null,
+      district = null,
+      state = null,
+      country = 'India',
+      latitude = null,
+      longitude = null
+    } = req.body;
 
-    const userRole = String(req.user.role || '').toUpperCase();
-    if (userRole === 'TRUSTEE') {
-      const ownsTemple = await TenantAccessModel.isTrusteeTempleOwner(req.user.id, id);
-      if (!ownsTemple) {
-        return res.status(403).json({ success: false, message: 'Unauthorized: temple is outside your trustee ecosystem' });
-      }
-    }
+    const allowed = await requireTempleAccess(req, res, id, 'edit');
+    if (!allowed) return;
     
+    const slug = createSlug(req.body.slug || name);
     await db.query(
-      'UPDATE temples SET name = ?, location = ?, description = ?, image = ? WHERE id = ?',
-      [name, location, description, image, id]
+      `UPDATE temples
+       SET name = ?, slug = ?, location = ?, district = ?, state = ?, country = ?,
+           description = ?, image = ?, latitude = ?, longitude = ?
+       WHERE id = ?`,
+      [name, slug, location, district, state, country, description, image, latitude, longitude, id]
     );
+    await AuditService.logAction({
+      actorId: req.user.id,
+      actorRole: normalizeRole(req.user.role),
+      actionType: 'TEMPLE_UPDATED',
+      entityType: 'temple',
+      entityId: Number(id),
+      metadata: { name, slug }
+    });
     res.json({ 
       success: true,
       message: "Temple updated successfully",
-      data: { id, name, location, description, image } 
+      data: { id, name, slug, location, description, image } 
     });
   } catch (err) {
     res.status(500).json({
@@ -162,13 +267,8 @@ exports.updateTemple = async (req, res, next) => {
 exports.uploadTempleMedia = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const userRole = String(req.user.role || '').toUpperCase();
-    if (userRole === 'TRUSTEE') {
-      const ownsTemple = await TenantAccessModel.isTrusteeTempleOwner(req.user.id, id);
-      if (!ownsTemple) {
-        return res.status(403).json({ success: false, message: 'Unauthorized: temple is outside your trustee ecosystem' });
-      }
-    }
+    const allowed = await requireTempleAccess(req, res, id, 'edit');
+    if (!allowed) return;
     if (!req.file) {
       return res.status(400).json({ success: false, message: 'No file uploaded' });
     }
@@ -191,5 +291,147 @@ exports.uploadTempleMedia = async (req, res, next) => {
       message: "Failed to upload image",
       error: err.message
     });
+  }
+};
+
+exports.getMyTemples = async (req, res) => {
+  try {
+    const temples = await TenantAccessModel.getTrusteeTemples(req.user.id);
+    res.json({
+      success: true,
+      data: temples.map((temple) => ({ ...temple, lifecycle_status: normalizeTempleStatus(temple.status) }))
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Failed to fetch owned temples', error: err.message });
+  }
+};
+
+exports.submitTemple = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const allowed = await requireTempleAccess(req, res, id, 'edit');
+    if (!allowed) return;
+
+    const temple = await getTemple(id);
+    if (!temple) return res.status(404).json({ success: false, message: 'Temple not found' });
+    if (normalizeTempleStatus(temple.status) !== 'DRAFT') {
+      return res.status(400).json({ success: false, message: 'Only draft temples can be submitted for approval' });
+    }
+
+    await db.query('UPDATE temples SET status = "PENDING_APPROVAL" WHERE id = ?', [id]);
+    await AuditService.logAction({
+      actorId: req.user.id,
+      actorRole: normalizeRole(req.user.role),
+      actionType: 'TEMPLE_SUBMITTED',
+      entityType: 'temple',
+      entityId: Number(id),
+      metadata: { from: normalizeTempleStatus(temple.status), to: 'PENDING_APPROVAL' }
+    });
+    res.json({ success: true, message: 'Temple submitted for approval', data: { id: Number(id), status: 'PENDING_APPROVAL' } });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Failed to submit temple', error: err.message });
+  }
+};
+
+const transitionTemple = async ({ req, res, toStatus, actionType, allowedFrom = [] }) => {
+  const { id } = req.params;
+  const temple = await getTemple(id);
+  if (!temple) return res.status(404).json({ success: false, message: 'Temple not found' });
+
+  const fromStatus = normalizeTempleStatus(temple.status);
+  if (allowedFrom.length > 0 && !allowedFrom.includes(fromStatus)) {
+    return res.status(400).json({ success: false, message: `Cannot transition temple from ${fromStatus} to ${toStatus}` });
+  }
+
+  const visibility = toStatus === 'ACTIVE' ? 'public' : temple.visibility;
+  await db.query('UPDATE temples SET status = ?, visibility = ? WHERE id = ?', [toDbStatus(toStatus), visibility, id]);
+  await AuditService.logAction({
+    actorId: req.user.id,
+    actorRole: normalizeRole(req.user.role),
+    actionType,
+    entityType: 'temple',
+    entityId: Number(id),
+    metadata: { from: fromStatus, to: toStatus }
+  });
+  return res.json({ success: true, message: `Temple status changed to ${toStatus}`, data: { id: Number(id), status: toStatus } });
+};
+
+exports.approveTemple = (req, res) => transitionTemple({
+  req,
+  res,
+  toStatus: 'ACTIVE',
+  actionType: 'TEMPLE_APPROVED',
+  allowedFrom: ['PENDING_APPROVAL', 'DRAFT']
+});
+
+exports.suspendTemple = (req, res) => transitionTemple({
+  req,
+  res,
+  toStatus: 'SUSPENDED',
+  actionType: 'TEMPLE_SUSPENDED',
+  allowedFrom: ['ACTIVE']
+});
+
+exports.archiveTemple = (req, res) => transitionTemple({
+  req,
+  res,
+  toStatus: 'ARCHIVED',
+  actionType: 'TEMPLE_ARCHIVED',
+  allowedFrom: ['ACTIVE', 'SUSPENDED', 'PENDING_APPROVAL', 'DRAFT']
+});
+
+exports.reactivateTemple = (req, res) => transitionTemple({
+  req,
+  res,
+  toStatus: 'ACTIVE',
+  actionType: 'TEMPLE_REACTIVATED',
+  allowedFrom: ['SUSPENDED']
+});
+
+exports.transferTemple = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { new_owner_trustee_id, owner_trustee_id } = req.body;
+    const newOwnerId = Number(new_owner_trustee_id || owner_trustee_id);
+    if (!newOwnerId) {
+      return res.status(400).json({ success: false, message: 'new_owner_trustee_id is required' });
+    }
+
+    const temple = await getTemple(id);
+    if (!temple) return res.status(404).json({ success: false, message: 'Temple not found' });
+
+    const [ownerRows] = await db.query('SELECT id, role FROM users WHERE id = ?', [newOwnerId]);
+    if (ownerRows.length === 0 || normalizeRole(ownerRows[0].role) !== 'TRUSTEE') {
+      return res.status(400).json({ success: false, message: 'New owner must be an existing trustee' });
+    }
+
+    const previousOwnerId = temple.owner_trustee_id || temple.trustee_id || await TenantAccessModel.getTrusteeForTemple(id);
+    await db.query(
+      'UPDATE temples SET owner_trustee_id = ?, trustee_id = ?, ownership_status = "transferred" WHERE id = ?',
+      [newOwnerId, newOwnerId, id]
+    );
+    if (previousOwnerId) {
+      await db.query(
+        'UPDATE trustee_temples SET ownership_status = "transferred" WHERE temple_id = ? AND trustee_id = ?',
+        [id, previousOwnerId]
+      );
+    }
+    await db.query(
+      `INSERT INTO trustee_temples (trustee_id, temple_id, ownership_status)
+       VALUES (?, ?, 'active')
+       ON DUPLICATE KEY UPDATE ownership_status = 'active'`,
+      [newOwnerId, id]
+    );
+    await AuditService.logAction({
+      actorId: req.user.id,
+      actorRole: normalizeRole(req.user.role),
+      actionType: 'TEMPLE_TRANSFERRED',
+      entityType: 'temple',
+      entityId: Number(id),
+      metadata: { previousOwnerId, newOwnerId }
+    });
+    res.json({ success: true, message: 'Temple ownership transferred', data: { id: Number(id), owner_trustee_id: newOwnerId } });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Failed to transfer ownership', error: err.message });
   }
 };

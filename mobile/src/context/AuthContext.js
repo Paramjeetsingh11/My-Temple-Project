@@ -15,6 +15,18 @@ const parseStoredUser = (value) => {
   }
 };
 
+const decodeJwtRole = (value) => {
+  try {
+    const payload = value?.split?.('.')[1];
+    if (!payload || typeof atob !== 'function') return null;
+    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const decoded = JSON.parse(atob(base64));
+    return decoded.role || decoded.Role || decoded.userRole || decoded.user_type || decoded.accountType || null;
+  } catch (_err) {
+    return null;
+  }
+};
+
 export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(null);
   const [user, setUser] = useState(null);
@@ -26,9 +38,14 @@ export const AuthProvider = ({ children }) => {
       throw new Error('Invalid authentication response from server');
     }
 
+    const storedRole = normalizeRole(nextUser.role);
+    console.log('AUTH ROLE:', nextUser.role);
+    console.log('JWT ROLE:', decodeJwtRole(nextToken));
+    console.log('STORED ROLE:', storedRole);
+
     await AsyncStorage.setItem('token', nextToken);
     await AsyncStorage.setItem('user', JSON.stringify(nextUser));
-    await AsyncStorage.setItem('role', normalizeRole(nextUser.role));
+    await AsyncStorage.setItem('role', storedRole);
     apiClient.defaults.headers.common.Authorization = `Bearer ${nextToken}`;
     setToken(nextToken);
     setUser(nextUser);

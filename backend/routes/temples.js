@@ -9,6 +9,7 @@ const { validateRequest } = require('../middleware/validateRequest');
 
 // Public routes
 router.get('/', templeController.getAllTemples);
+router.get('/my', verifyToken, authorizeRoles('TRUSTEE'), templeController.getMyTemples);
 router.get('/:id', templeController.getTempleById);
 router.get('/:id/rooms', templeController.getRoomsByTemple);
 
@@ -25,6 +26,13 @@ router.post('/',
 );
 
 router.put('/:id', verifyToken, authorizeRoles('TRUSTEE'), templeController.updateTemple);
+router.patch('/:id/submit', verifyToken, authorizeRoles('TRUSTEE'), templeController.submitTemple);
+
+router.patch('/:id/approve', verifyToken, authorizeRoles('SUPER_ADMIN'), templeController.approveTemple);
+router.patch('/:id/suspend', verifyToken, authorizeRoles('SUPER_ADMIN'), templeController.suspendTemple);
+router.patch('/:id/archive', verifyToken, authorizeRoles('SUPER_ADMIN'), templeController.archiveTemple);
+router.patch('/:id/reactivate', verifyToken, authorizeRoles('SUPER_ADMIN'), templeController.reactivateTemple);
+router.patch('/:id/transfer', verifyToken, authorizeRoles('SUPER_ADMIN'), templeController.transferTemple);
 
 router.post('/:id/media', verifyToken, authorizeRoles('TRUSTEE'), upload.single('image'), templeController.uploadTempleMedia);
 

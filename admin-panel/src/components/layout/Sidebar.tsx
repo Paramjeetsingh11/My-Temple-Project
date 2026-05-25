@@ -23,6 +23,7 @@ import {
 
 const navItems = [
   { name: 'Dashboard', href: '/super-admin/dashboard', icon: LayoutDashboard, roles: ['super_admin'] },
+  { name: 'Temple Registry', href: '/temples', icon: Building2, roles: ['super_admin'] },
   { name: 'Trustee Reviews', href: '/trustee-applications', icon: ShieldCheck, roles: ['super_admin'] },
   { name: 'Trustees', href: '/users', icon: Users, roles: ['super_admin'] },
   { name: 'Platform Analytics', href: '/super-admin/dashboard', icon: BarChart3, roles: ['super_admin'] },

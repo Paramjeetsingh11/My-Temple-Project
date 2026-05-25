@@ -24,9 +24,14 @@ export const isDevoteeRole = (role) => {
 };
 
 export const redirectAfterAuth = async (navigation, user) => {
-  const path = user?.redirectPath || getRoleRedirectPath(user?.role);
+  const normalizedRole = normalizeRole(user?.role);
+  const path = getRoleRedirectPath(normalizedRole);
 
-  if (isDevoteeRole(user?.role)) {
+  console.log('AUTH ROLE:', user?.role);
+  console.log('STORED ROLE:', normalizedRole);
+  console.log('REDIRECT TARGET:', path);
+
+  if (isDevoteeRole(normalizedRole)) {
     navigation.reset({
       index: 0,
       routes: [{ name: 'MainTabs', params: { screen: 'Home' } }],
