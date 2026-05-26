@@ -1,7 +1,482 @@
 # Tirtha Kshetra Digital Platform - Project Status
 
 ## Current Development Phase
-Phase 6B.1 - Temple Registry & Temple Ownership System (COMPLETE)
+Validation Gate - Complete Project Regression and Readiness Audit (PASSED)
+
+---
+
+## 2026-05-26 - Bug Fix: Temple Creation Latitude/Longitude Validation
+
+### Issue
+Trustees could leave Latitude and Longitude blank in Admin Panel -> Trustee -> My Temples -> Create Temple. The frontend sent blank strings:
+
+```json
+{
+  "latitude": "",
+  "longitude": ""
+}
+```
+
+MySQL rejected those values for DECIMAL columns with:
+
+```text
+Incorrect decimal value: '' for column 'latitude' at row 1
+```
+
+### Root Cause
+The temple form stored optional coordinates as strings and sent empty strings unchanged. The backend temple create/update controller passed those values directly into `temples.latitude` and `temples.longitude`, which are DECIMAL fields.
+
+### Fix Applied
+- Added backend coordinate normalization for temple create and update:
+  - `null`, `undefined`, empty string, and whitespace become `NULL`.
+  - Numeric strings become numbers.
+  - Invalid strings return HTTP 400 with:
+    - `Latitude must be a valid number`
+    - `Longitude must be a valid number`
+- Added lightweight backend logging for coordinate normalization during temple create/update.
+- Updated Admin Panel API payload normalization so blank optional coordinates are sent as `null`.
+- Updated Admin Panel form validation so optional coordinate fields can remain blank, but non-numeric values are rejected before submission.
+- Updated coordinate placeholders to make optional behavior explicit.
+
+### Files Changed
+- `backend/controllers/templeController.js`
+- `backend/test-temple-coordinates.js`
+- `admin-panel/src/lib/api.js`
+- `admin-panel/src/app/temples/page.tsx`
+- `PROJECT_STATUS.md`
+
+### Tests Executed
+| Test / Check | Result |
+| :--- | :--- |
+| `node test-temple-coordinates.js` | PASSED - blank coordinates stored as NULL, numeric coordinates stored, invalid latitude/longitude rejected with 400 |
+| `node test-phase6b1.js` | PASSED - temple ownership, lifecycle, tenant isolation, transfer, and audit logs unaffected |
+| `node test-rbac.js` | PASSED - RBAC unaffected |
+| `node test-dev-accounts.js` | PASSED - staff login redirects unaffected |
+| `admin-panel npm run lint` | PASSED with existing warnings, 0 errors |
+| `admin-panel npm run build` | PASSED |
+| Backend health `http://localhost:5000/` | PASSED - HTTP 200 |
+| Browser UI smoke: Create Temple without coordinates | PASSED - saved successfully, database stored `NULL` latitude/longitude |
+| Browser UI smoke: Create Temple with `18.5204`, `73.8567` | PASSED - saved successfully, database stored decimal coordinates |
+
+### Result
+Temple creation now works when latitude and longitude are left blank, and invalid coordinate input is rejected cleanly without breaking authentication, RBAC, temple ownership, trustee workflows, operator assignment, or existing temple APIs.
+
+---
+
+## 2026-05-26 - Backend Port 5000 Conflict Resolution
+
+### Issue
+Running `npm run dev` in `backend` failed with:
+
+```text
+[SERVER] Failed to bind port 5000: EADDRINUSE
+[nodemon] app crashed - waiting for file changes before starting...
+```
+
+### Root Cause
+Port 5000 was already occupied by stale backend Node/nodemon processes from this workspace. The first listener was PID `16032` (`node.exe`) and responded with `Tirtha Kshetra API Running`. After stopping that child process, nodemon immediately restarted another listener on PID `25492`, confirming the conflict was caused by a lingering backend watcher chain rather than an unrelated application.
+
+Command-line inspection identified backend `nodemon index.js` chains under:
+- `26088 -> 17096 -> 20692`
+- `23184 -> 22064 -> 26328 -> 25492`
+- `23176 -> 10304 -> 7008`
+
+### Fix Applied
+Stopped only the stale backend watcher/process chain and verified port 5000 became free. Then started a fresh backend dev server from `D:\Tirtha Kshetra Digital Platform\backend`.
+
+### Commands / Checks Executed
+- `netstat -ano | findstr :5000`
+- `Get-Process -Id 16032`
+- `Invoke-WebRequest -UseBasicParsing http://localhost:5000/`
+- `Get-CimInstance Win32_Process ...` for backend process chain verification
+- `Stop-Process` for the identified backend watcher chain
+- Fresh backend start via `npm run dev` from `backend`
+- `netstat -ano | findstr :5000`
+
+### Environment Validation
+- `backend/.env`: `PORT=5000`
+- `admin-panel/.env.local`: `NEXT_PUBLIC_API_URL=http://localhost:5000/api`
+- `mobile/.env`: `EXPO_PUBLIC_API_URL=http://localhost:5000/api`
+
+### Service Validation
+| Service | Result |
+| :--- | :--- |
+| Backend | PASSED - fresh listener on port 5000, root endpoint returned HTTP 200 with `Tirtha Kshetra API Running` |
+| Admin Panel | PASSED - `http://localhost:3000` returned HTTP 200 |
+| Mobile/Public App | PASSED - `http://localhost:8081` returned HTTP 200 |
+
+### API / Regression Validation
+| Check | Result |
+| :--- | :--- |
+| Database connection | PASSED - `node testDb.js` connected to MySQL and ensured database |
+| Dev account login redirects | PASSED - `node test-dev-accounts.js` |
+| RBAC middleware | PASSED - `node test-rbac.js` |
+| Auth `/api/auth/me` | PASSED - HTTP 200 |
+| Trustee applications API | PASSED - HTTP 200 |
+| Temple API | PASSED - HTTP 200 |
+| Trustee temples API | PASSED - HTTP 200 |
+| Operator temples API | PASSED - HTTP 200 |
+| Workflow trustee review queue | PASSED - HTTP 200 |
+
+### Notes
+No backend port change was required. Admin and mobile API configuration already pointed to `http://localhost:5000/api`, so dependent configuration was preserved.
+
+---
+
+## 2026-05-26 - Complete Project Validation, Regression Testing, Bug Fixing, and Readiness Audit
+
+### Status
+PASSED. Existing authentication, OTP login, staff redirects, RBAC, trustee lifecycle, temple ownership, temple registry, operator management, tenant isolation, workflow engine, comments/history, Aarti, events, audit logging, published content navigation, media-gallery navigation, APIs, and database relationships were validated before any new implementation phase.
+
+### Services
+| Service | Result | Notes |
+| :--- | :--- | :--- |
+| Backend | PASSED | `http://localhost:5000/` returned HTTP 200. A prior backend process was already bound to port 5000; a second `npm run dev` correctly failed with `EADDRINUSE`. |
+| Admin Panel | PASSED | `http://localhost:3000` returned HTTP 200. Existing Next dev server was already running for this project. Browser console captured 0 critical errors. |
+| Mobile/Public App | PASSED | `http://localhost:8081` returned HTTP 200. Expo web server was already running. Browser console captured 0 critical errors. |
+
+### Automated Test Results
+All listed backend validation scripts passed after fixes:
+- `node test-rbac.js`
+- `node test-auth-flow.js`
+- `node test-admin-reject.js`
+- `node verify-enterprise-workflow.js`
+- `node test-phase5a.js`
+- `node test-phase5b.js`
+- `node test-phase6a.js`
+- `node test-phase6b1.js`
+- `node test-workflow.js`
+- `node test-workflow-transitions.js`
+- `node test-enterprise-system.js`
+- `node test-dev-accounts.js`
+- `node test-full-mvp.js`
+- `node test-error-case.js`
+- `node test-system.js`
+- `node test_dev_onboarding_passwords.js`
+- `node verify-full-workflow.js`
+- `node verify-db-integrity.js`
+
+Frontend verification:
+- `admin-panel npm run lint`: PASSED with 20 warnings, 0 errors.
+- `admin-panel npm run build`: PASSED.
+- `mobile npm run lint`: PASSED with 15 warnings, 0 errors.
+
+### Authentication and RBAC
+- Super Admin login passed and redirects to `/super-admin/dashboard`.
+- Trustee login passed and redirects to `/trustee/dashboard`.
+- Operator login passed and redirects to `/operator/dashboard`.
+- Trustee browser attempt to open `/super-admin/dashboard` redirected back to `/trustee/dashboard`.
+- Operator browser attempt to open `/trustee/dashboard` redirected back to `/operator/dashboard`.
+- Trustee API call to `/api/users` returned 403.
+- Operator API call to `/api/super-admin/audit-logs` returned 403.
+
+### Workflow and Feature Validation
+- Trustee applications, approval/rejection, activation, suspension, and reactivation paths passed existing automated coverage.
+- Temple creation, ownership mapping, lifecycle, transfer, registry visibility, and tenant isolation passed.
+- Operator creation/assignment/suspend/reactivate and audit logging passed.
+- Workflow create, submit, approve, reject, withdraw, resubmit, comments, history, and audit logs passed.
+- Aarti create/direct/workflow add-edit-delete paths passed.
+- Event API/UI smoke and MVP event read validation passed.
+- Published Content navigation opens through `/approvals?status=PUBLISHED` with no browser console errors.
+- Media Gallery navigation currently maps to `/temples` and opens with no browser console errors.
+
+### Database Integrity
+- Backfilled 5 legacy published `approval_requests` rows using existing `workflow_audit_logs` so `reviewed_by`, `approved_by`, and missing `assigned_trustee_id` values are no longer null.
+- Verified zero orphaned records in:
+  - `trustee_temples`
+  - `operator_assignments`
+  - `approval_requests`
+  - `workflow_comments`
+  - `workflow_audit_logs`
+- `verify-db-integrity.js` now passes with full published approval chains.
+
+### Bugs Fixed
+- Updated `backend/test-full-mvp.js` for current OTP-first registration/login instead of obsolete immediate-token auth.
+- Updated `backend/test-full-mvp.js` to handle current temple, Aarti, and event response shapes.
+- Updated `backend/test-error-case.js` to create an isolated temporary assigned-temple-without-trustee fixture and fail correctly if the API accepts it.
+- Repaired legacy approval request reviewer/approver data from audit history.
+
+### Remaining Warnings
+- Admin lint has 20 warnings from existing unused variables/hooks/image usage; no lint errors.
+- Mobile lint has 15 warnings from existing unused variables/hooks; no lint errors.
+- `test-system.js` still prints stale async noise about `/api/test` after reporting success; exit code remains 0, but the script should be cleaned up later.
+
+### Missing / Partial Features
+- Published Content is represented by the approvals page filtered to `PUBLISHED`; there is no dedicated `/published-content` page.
+- Media Gallery is represented by temple/media surfaces; there is no dedicated `/media-gallery` page.
+- Broader event governance workflows remain partial.
+- Full notification orchestration matrix remains partial.
+- Field verification evidence/checklist workflow remains partial.
+- Production monitoring, alerting, and deployment hardening remain pending.
+
+### Readiness Decision
+READY for the next roadmap phase. No blocker remains from the requested validation criteria. Proceeding is recommended only with the lint warnings and partial feature list tracked as non-blocking backlog items.
+
+### Next Recommended Phase
+Phase 6 Temple Content Governance expansion, with explicit follow-up tasks for dedicated Published Content and Media Gallery surfaces if those are now roadmap requirements.
+
+---
+
+## 2026-05-25 - Phase 5 Workflow Approval Engine Completion
+
+### Status
+COMPLETE. Missing Phase 5 workflow lifecycle features were added without rebuilding existing workflow functionality and without changing authentication, OTP, Google login, RBAC, temple ownership, operator assignment, tenant isolation, or existing approve/reject/publish compatibility routes.
+
+### Implemented Features
+- Operator withdraw for own pending requests.
+- Operator resubmit for own rejected requests.
+- Operator comments on own requests.
+- Trustee comments on assigned ecosystem requests.
+- Super Admin read-only workflow history visibility.
+- Request history response combining request details, comments, and audit logs.
+- Approval note audit logging during trustee approve/publish.
+- Rejection reason audit logging during trustee reject.
+- Workflow comments section in admin request details.
+- Request history/timeline visibility in admin request details.
+- Operator Withdraw and Resubmit controls in the existing workflow UI.
+- Trustee comments, approval notes, and rejection reason visibility in existing workflow UI.
+
+### New APIs
+- `PATCH /api/content-submissions/:id/withdraw`
+- `POST /api/content-submissions/:id/resubmit`
+- `POST /api/content-submissions/:id/comments`
+- `GET /api/content-submissions/:id/history`
+
+Compatibility aliases were also added under `/api/workflow`:
+- `PATCH /api/workflow/withdraw/:id`
+- `POST /api/workflow/resubmit/:id`
+- `POST /api/workflow/comments/:id`
+- `GET /api/workflow/history/:id`
+
+### Database Changes
+- Added non-destructive migration: `backend/migrate_phase5b.js`.
+- Added `workflow_comments`.
+- Added `approval_requests.resubmitted_from_request_id`.
+- Added `content_submissions.resubmitted_from_request_id`.
+- Extended workflow statuses to support:
+  - `WITHDRAWN`
+  - `RESUBMITTED`
+- Extended workflow audit actions to support:
+  - `REQUEST_WITHDRAWN`
+  - `REQUEST_RESUBMITTED`
+  - `COMMENT_ADDED`
+  - `APPROVAL_NOTE_ADDED`
+  - `REJECTION_REASON_ADDED`
+
+### Files Modified
+- `backend/migrate_phase5b.js`
+- `backend/utils/workflowTransitions.js`
+- `backend/models/approvalWorkflowModel.js`
+- `backend/services/approvalWorkflowService.js`
+- `backend/controllers/approvalWorkflowController.js`
+- `backend/routes/contentSubmissions.js`
+- `backend/routes/workflow.js`
+- `backend/test-phase5b.js`
+- `admin-panel/src/lib/api.js`
+- `admin-panel/src/app/approvals/page.tsx`
+- `admin-panel/src/components/workflow/ApprovalDetailsModal.tsx`
+- `admin-panel/src/components/workflow/StatusBadge.tsx`
+- `PROJECT_STATUS.md`
+
+### Tests Executed
+| Command | Result |
+| :--- | :--- |
+| `node migrate_phase5b.js` | PASSED |
+| `node test-rbac.js` | PASSED |
+| `node test-auth-flow.js` | PASSED |
+| `node test-admin-reject.js` | PASSED |
+| `node verify-enterprise-workflow.js` | PASSED |
+| `node test-phase5a.js` | PASSED |
+| `node test-phase6a.js` | PASSED |
+| `node test-phase6b1.js` | PASSED |
+| `node test-workflow.js` | PASSED |
+| `node test-workflow-transitions.js` | PASSED |
+| `node test-enterprise-system.js` | PASSED |
+| `node test-dev-accounts.js` | PASSED |
+| `node test-phase5b.js` | PASSED |
+| `admin-panel npm run lint` | PASSED with existing warnings, 0 errors |
+| `admin-panel npm run build` | PASSED |
+| `mobile npm run lint` | PASSED with existing warnings, 0 errors |
+
+### Validation Results
+- Backend API: `http://localhost:5000` returned HTTP 200.
+- Admin Panel: `http://localhost:3000` returned HTTP 200.
+- Mobile/Public App: `http://localhost:8081` returned HTTP 200.
+- Database migration completed successfully.
+- New Phase 5B workflow regression test validates withdraw, resubmit, comments, history, audit logs, and cross-tenant denial.
+
+### Security / Permission Validation
+- Operator can withdraw only own pending request.
+- Operator can resubmit only own rejected request.
+- Operator can comment only on own requests.
+- Trustee can comment only within assigned trustee ecosystem.
+- Super Admin can read workflow history.
+- Cross-operator workflow access is denied.
+- Existing RBAC and tenant isolation regression tests still pass.
+
+### Known Issues
+- Existing admin/mobile lint warnings remain from older code but do not block lint exit status.
+- Legacy workflow compatibility endpoints for Admin approve/publish remain intentionally preserved for older tests.
+- Older audit findings still apply to legacy data: some historical published requests may have null reviewer/approver fields.
+
+### Remaining Work
+- Broader content governance for non-aarti content remains in later phases.
+- Event governance, media gallery workflows, notification orchestration, field verification evidence, monitoring, and deployment hardening remain future work.
+
+### Next Recommended Phase
+Phase 6 Temple Content Governance expansion, building on the completed Phase 5 workflow lifecycle.
+
+---
+
+## 2026-05-25 - Phase 5 Pre-Implementation Audit & Validation
+
+### Audit Scope
+Reviewed the real project workspace at `D:\Tirtha Kshetra Digital Platform`, including `PROJECT_STATUS.md`, backend routes/controllers/services/models/middleware, database schema, admin panel routes, mobile/public app routes, authentication/OTP/Google auth flow, RBAC, workflow engine, tenant isolation, and all discovered backend/frontend validation scripts.
+
+### Service Validation Results
+| Service | Command / Check | Result |
+| :--- | :--- | :--- |
+| Backend API | `http://localhost:5000` | PASSED - HTTP 200 |
+| Admin Panel | `http://localhost:3000` | PASSED - HTTP 200 |
+| Mobile/Public App | `npx expo start --web --port 8081` then `http://localhost:8081` | PASSED - HTTP 200 after allowing Expo CLI network startup checks |
+| Database | `node testDb.js` and schema introspection | PASSED - MySQL connected |
+| API health | Auth, workflow, temple, RBAC, tenant test suites | PASSED with exceptions listed below |
+
+### Test Results
+| Test / Validation | Result | Notes |
+| :--- | :--- | :--- |
+| `node test-rbac.js` | PASSED | RBAC middleware validates Super Admin, Trustee, Operator, Devotee denial/allow cases. |
+| `node test-auth-flow.js` | PASSED | Registration, OTP verification, login OTP, `/auth/me`, resend OTP. |
+| `node test-admin-reject.js` | PASSED | Admin/trustee rejection compatibility and RBAC checks. |
+| `node verify-enterprise-workflow.js` | PASSED | Operator submit, trustee queue, trustee approve, admin compatibility actions, audit logs. |
+| `node test-phase5a.js` | PASSED | Aarti add/edit/delete workflow and live data sync. |
+| `node test-phase6a.js` | PASSED | Tenant isolation, operator assignment/suspension/reactivation, audit logging. |
+| `node test-workflow.js` | PASSED | Legacy workflow path still passes through compatibility behavior. |
+| `node test-workflow-transitions.js` | PASSED | Invalid transitions blocked, legacy valid path passes. |
+| `node test-enterprise-system.js` | PASSED | Assignment auto-population, trustee queue, publish path, audit logs. |
+| `node test-dev-accounts.js` | PASSED | Dev account OTP redirects: Super Admin, Trustee, Operator. |
+| `node test-error-case.js` | WARNING | Script exits 0 but logs failure: request for temple without trustee was accepted in that fixture. Needs review because current service code is intended to block missing trustee. |
+| `node test-full-mvp.js` | FAILED | Exits 1 because legacy MVP script expects immediate token after registration/login; current auth requires email verification before login. Script is obsolete against OTP-first auth. |
+| `node test-system.js` | WARNING | Script exits 0 but logs `Cannot GET /api/test`; obsolete health endpoint expectation. |
+| `node testDb.js` | PASSED | MySQL connection and database ensured. |
+| `node test_dev_onboarding_passwords.js` | PASSED | Dev trustee password, promoted devotee password reset, reset utility. |
+| `node verify-full-workflow.js` | PASSED | Full workflow verification passes. |
+| `node verify-db-integrity.js` | WARNING | Script exits 0 but reports 5 published requests with null reviewers/approvers from legacy data. |
+| `node test-phase6b1.js` | PASSED | Temple ownership, lifecycle, tenant isolation, transfer, audit logs. |
+| `admin-panel npm run lint` | PASSED with warnings | 0 errors, 23 existing warnings. |
+| `admin-panel npm run build` | PASSED | Next production build compiled successfully. |
+| `mobile npm run lint` / `npm test` | PASSED with warnings | 0 errors, 15 existing warnings. |
+
+### Roadmap Phase Status
+| Phase | Status | Summary |
+| :--- | :--- | :--- |
+| Phase 1 Authentication & RBAC | COMPLETE | OTP auth, Google auth endpoints, JWT issuance, DB-backed role validation, route guards, role redirects, and RBAC tests are in place. |
+| Phase 2 Trustee Lifecycle | COMPLETE | Trustee applications, approve/reject/suspend/reactivate, dev password handling, trustee profile activation, and Super Admin UI exist. Field verification depth is tracked separately under Phase 13. |
+| Phase 3 Temple Registry & Ownership | COMPLETE | Canonical `owner_trustee_id`, lifecycle actions, transfer, trustee-owned listing/editing, and tenant checks are implemented and tested. |
+| Phase 4 Operator Management | COMPLETE | Trustee operator assignment, available operators, suspend/reactivate/remove, assigned temple enforcement, and audit logs are implemented and tested. |
+| Phase 5 Workflow Engine | PARTIALLY COMPLETE | Operator submit, trustee review, approve/publish, reject, status history through audit logs, and timeline UI exist. Missing withdraw, resubmit, first-class comments, richer request history endpoint, and complete notes/rejection UX. |
+| Phase 6 Temple Content Governance | PARTIALLY COMPLETE | Aarti workflow integration exists; broader temple content/event/media governance is incomplete. |
+| Phase 7 Aarti Management | COMPLETE | Aarti CRUD, admin UI, operator workflow add/edit/delete, soft delete, and tests pass. |
+| Phase 8 Event Management | PARTIALLY COMPLETE | Basic event API/UI exist, but governance workflow/edit/delete lifecycle is incomplete. |
+| Phase 9 Publishing Engine | PARTIALLY COMPLETE | Workflow applies approved changes and writes `published_content_versions`; publishing model still carries legacy compatibility paths and lacks withdraw/resubmit integration. |
+| Phase 10 Published Content Layer | PARTIALLY COMPLETE | Public temple, aarti, and events reads exist; structured `content_sections` is present but not fully used as a published content layer. |
+| Phase 11 Media Gallery | PARTIALLY COMPLETE | `media_assets` schema and temple media upload exist; full gallery workflows and UI are incomplete. |
+| Phase 12 Notification System | PARTIALLY COMPLETE | Notifications table, fetch, read, and simple creation helpers exist; no complete workflow notification matrix or push/email notification orchestration. |
+| Phase 13 Field Verification | UI ONLY / PARTIALLY COMPLETE | Status fields and review UI exist, but no full field verifier assignment, checklist, evidence, or visit workflow. |
+| Phase 14 Audit Expansion | PARTIALLY COMPLETE | Auth, workflow, trustee, operator, and temple lifecycle audit logs exist; some legacy data has incomplete reviewer/approver fields. |
+| Phase 15 Analytics | PARTIALLY COMPLETE | Stats endpoint and dashboards exist; analytics are basic and not role-deep. |
+| Phase 16 Security Hardening | PARTIALLY COMPLETE | DB-backed role validation, tenant checks, account status checks, and rate limiting exist; production secrets and broader hardening remain. |
+| Phase 17 Monitoring | NOT STARTED | No production monitoring, alerting, tracing, or health dashboard beyond dev logs. |
+| Phase 18 Production Testing | PARTIALLY COMPLETE | Many backend integration scripts and frontend build/lint pass; no comprehensive browser E2E suite. |
+| Phase 19 Deployment Readiness | PARTIALLY COMPLETE | Admin builds; production environment separation, secret rotation, deployment configs, and release checklist remain. |
+
+### Completed Phases
+- Phase 1 Authentication & RBAC.
+- Phase 2 Trustee Lifecycle, excluding deeper field verification that belongs to Phase 13.
+- Phase 3 Temple Registry & Ownership.
+- Phase 4 Operator Management.
+- Phase 7 Aarti Management is functionally complete based on current tests.
+
+### Partially Completed / Pending Phases
+- Phase 5 Workflow Engine is the first incomplete phase.
+- Phases 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, and 19 are partially complete.
+- Phase 17 Monitoring is not started.
+
+### Workflow Engine Audit
+Implemented:
+- Operator request creation through `/api/workflow/request` and `/api/content-submissions`.
+- Operator "my requests".
+- Trustee review queue.
+- Trustee approve-and-publish.
+- Trustee reject with rejection reason.
+- Workflow audit logs in `workflow_audit_logs` and compatibility actions in `approval_actions`.
+- Admin compatibility endpoints remain for legacy tests.
+- Timeline/detail components exist in the admin panel.
+
+Missing:
+- Withdraw request.
+- Resubmit rejected request.
+- First-class comments table/API/UI.
+- Dedicated request history endpoint that combines request, status transitions, comments, notes, and audit actions.
+- Approval notes UX beyond basic remarks.
+- Rejection reason display and resubmission UX.
+- Automated tests for withdraw/resubmit/comments/history.
+
+Known Risks:
+- `test-error-case.js` logs that a request for a temple without trustee was accepted despite exit 0; this should be converted into a real failing assertion after investigation.
+- `verify-db-integrity.js` reports legacy published requests with null reviewer/approver fields.
+- Workflow transition logic still contains legacy Admin approve/publish compatibility behavior for older tests.
+- Some workflow route duplication exists between `/api/workflow` and `/api/content-submissions`.
+
+### Security Findings
+- PASS: JWT verification derives role from the database on each protected request.
+- PASS: RBAC tests validate access for Super Admin, Trustee, Operator, and Devotee.
+- PASS: Tenant isolation tests validate cross-tenant denial.
+- PASS: Suspended/inactive accounts are blocked.
+- RISK: Development secrets remain in `.env`; rotate and externalize before production.
+- RISK: Workflow legacy compatibility paths should be tightened before production.
+
+### Database Findings
+- Core tables exist for users, OTPs, trustee applications/profiles, trustee temples, operator profiles/assignments, temples, approval requests, content submissions, workflow audit logs, approval actions, published content versions, media assets, notifications, aarti, events, bookings, donations, favorites, and audit logs.
+- `approval_requests` has remarks and rejection reason fields but lacks withdraw/resubmit lifecycle states.
+- No dedicated workflow comments table exists.
+- No dedicated field verification evidence/checklist table exists.
+- Legacy/duplicate structures exist (`approvals` vs `approval_requests`, `aarti_schedule` vs `aarti_schedules`, `/workflow` vs `/content-submissions`) and should be preserved but rationalized carefully.
+
+### API Findings
+- Auth, RBAC, trustee lifecycle, operator assignment, temple ownership, aarti, workflow, notifications, bookings, donations, favorites, stats, and audit APIs are present.
+- Workflow APIs lack withdraw, resubmit, comments, and dedicated request-history endpoints.
+- Event APIs are basic and do not yet expose full governance lifecycle.
+- Media upload exists for temple images, but media gallery APIs are incomplete.
+
+### Recommended Next Phase
+Phase 5 Workflow Approval Engine Completion is the recommended next implementation target because it is the first incomplete phase after validated Authentication/RBAC, Trustee Lifecycle, Temple Ownership, and Operator Management.
+
+### Phase 5 Implementation Plan - DO NOT IMPLEMENT YET
+1. Preserve existing auth, OTP, Google login, RBAC, tenant isolation, temple ownership, and operator assignment code.
+2. Add non-destructive workflow DB migration for:
+   - `workflow_comments`
+   - status support for `WITHDRAWN` and `RESUBMITTED` or an equivalent backward-compatible status model
+   - optional linkage from resubmitted request to original request
+3. Extend workflow model/service with:
+   - `withdrawRequest(operatorId, requestId)`
+   - `resubmitRequest(operatorId, requestId, payload)`
+   - `addComment(actorId, requestId, comment)`
+   - `getRequestHistory(requestId)`
+4. Enforce permissions:
+   - Operator can withdraw/resubmit only own pending/rejected requests.
+   - Trustee can comment/review only assigned ecosystem requests.
+   - Super Admin can view audit/history but should not regain retired final-publish authority unless explicitly required.
+5. Add API routes without breaking existing endpoints:
+   - `PATCH /api/content-submissions/:id/withdraw`
+   - `POST /api/content-submissions/:id/resubmit`
+   - `POST /api/content-submissions/:id/comments`
+   - `GET /api/content-submissions/:id/history`
+6. Update admin workflow UI only in `/approvals`:
+   - Display timeline + comments + approval notes + rejection reason.
+   - Add operator withdraw/resubmit controls.
+   - Add trustee comment/approval note/rejection reason controls.
+7. Add tests for withdraw, resubmit, comments, history, cross-tenant denial, and no regression for existing workflow tests.
 
 ---
 

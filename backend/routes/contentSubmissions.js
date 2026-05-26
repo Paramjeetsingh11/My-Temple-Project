@@ -9,6 +9,10 @@ router.get('/mine', verifyToken, authorizeRoles('OPERATOR'), workflowController.
 router.get('/review-queue', verifyToken, authorizeRoles('TRUSTEE'), workflowController.getReviewQueue);
 router.put('/:id/approve-publish', verifyToken, authorizeRoles('TRUSTEE'), workflowController.trusteeApprove);
 router.put('/:id/reject', verifyToken, authorizeRoles('TRUSTEE'), workflowController.trusteeReject);
+router.patch('/:id/withdraw', verifyToken, authorizeRoles('OPERATOR'), workflowController.withdrawRequest);
+router.post('/:id/resubmit', verifyToken, authorizeRoles('OPERATOR'), workflowController.resubmitRequest);
+router.post('/:id/comments', verifyToken, authorizeRoles('OPERATOR', 'TRUSTEE', 'SUPER_ADMIN'), workflowController.addComment);
+router.get('/:id/history', verifyToken, authorizeRoles('OPERATOR', 'TRUSTEE', 'SUPER_ADMIN'), workflowController.getRequestHistory);
 router.get('/all', verifyToken, authorizeRoles('SUPER_ADMIN'), workflowController.getAllRequests);
 router.get('/audit-log', verifyToken, authorizeRoles('SUPER_ADMIN'), workflowController.getAuditLog);
 

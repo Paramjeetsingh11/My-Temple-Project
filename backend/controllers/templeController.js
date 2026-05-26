@@ -12,6 +12,22 @@ const createSlug = (name) => String(name || '')
   .replace(/^-+|-+$/g, '')
   .slice(0, 240);
 
+const normalizeCoordinate = (value, label) => {
+  if (value === null || value === undefined) return null;
+
+  const normalized = String(value).trim();
+  if (!normalized) return null;
+
+  const numberValue = Number(normalized);
+  if (!Number.isFinite(numberValue)) {
+    const error = new Error(`${label} must be a valid number`);
+    error.statusCode = 400;
+    throw error;
+  }
+
+  return numberValue;
+};
+
 const normalizeTempleStatus = (status) => {
   const map = {
     draft: 'DRAFT',
@@ -182,13 +198,20 @@ exports.createTemple = async (req, res, next) => {
       latitude = null,
       longitude = null
     } = req.body;
+    const normalizedLatitude = normalizeCoordinate(latitude, 'Latitude');
+    const normalizedLongitude = normalizeCoordinate(longitude, 'Longitude');
+    console.log('[TEMPLE] Coordinate normalization', {
+      latitudeProvided: latitude !== null && latitude !== undefined && String(latitude).trim() !== '',
+      longitudeProvided: longitude !== null && longitude !== undefined && String(longitude).trim() !== ''
+    });
+
     const slug = createSlug(req.body.slug || name);
     const [result] = await db.query(
       `INSERT INTO temples
        (name, slug, location, district, state, country, description, image, latitude, longitude,
         created_by, trustee_id, owner_trustee_id, ownership_status, status, visibility)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', 'draft', 'private')`,
-      [name, slug, location, district, state, country, description, image, latitude, longitude, req.user.id, req.user.id, req.user.id]
+      [name, slug, location, district, state, country, description, image, normalizedLatitude, normalizedLongitude, req.user.id, req.user.id, req.user.id]
     );
     await db.query(
       'INSERT IGNORE INTO trustee_temples (trustee_id, temple_id, ownership_status) VALUES (?, ?, "active")',
@@ -208,9 +231,9 @@ exports.createTemple = async (req, res, next) => {
       data: { id: result.insertId, name, slug, location, description, image, owner_trustee_id: req.user.id, status: 'DRAFT' } 
     });
   } catch (err) {
-    res.status(500).json({
+    res.status(err.statusCode || 500).json({
       success: false,
-      message: "Failed to create temple",
+      message: err.statusCode === 400 ? err.message : "Failed to create temple",
       error: err.message
     });
   }
@@ -233,6 +256,14 @@ exports.updateTemple = async (req, res, next) => {
 
     const allowed = await requireTempleAccess(req, res, id, 'edit');
     if (!allowed) return;
+
+    const normalizedLatitude = normalizeCoordinate(latitude, 'Latitude');
+    const normalizedLongitude = normalizeCoordinate(longitude, 'Longitude');
+    console.log('[TEMPLE] Coordinate normalization', {
+      templeId: Number(id),
+      latitudeProvided: latitude !== null && latitude !== undefined && String(latitude).trim() !== '',
+      longitudeProvided: longitude !== null && longitude !== undefined && String(longitude).trim() !== ''
+    });
     
     const slug = createSlug(req.body.slug || name);
     await db.query(
@@ -240,7 +271,7 @@ exports.updateTemple = async (req, res, next) => {
        SET name = ?, slug = ?, location = ?, district = ?, state = ?, country = ?,
            description = ?, image = ?, latitude = ?, longitude = ?
        WHERE id = ?`,
-      [name, slug, location, district, state, country, description, image, latitude, longitude, id]
+      [name, slug, location, district, state, country, description, image, normalizedLatitude, normalizedLongitude, id]
     );
     await AuditService.logAction({
       actorId: req.user.id,
@@ -256,9 +287,9 @@ exports.updateTemple = async (req, res, next) => {
       data: { id, name, slug, location, description, image } 
     });
   } catch (err) {
-    res.status(500).json({
+    res.status(err.statusCode || 500).json({
       success: false,
-      message: "Failed to update temple",
+      message: err.statusCode === 400 ? err.message : "Failed to update temple",
       error: err.message
     });
   }

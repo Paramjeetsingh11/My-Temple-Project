@@ -74,6 +74,26 @@ const fetchWithAuth = async (endpoint, options = {}) => {
   }
 };
 
+const normalizeOptionalCoordinate = (value, label) => {
+  if (value === null || value === undefined) return null;
+
+  const normalized = String(value).trim();
+  if (!normalized) return null;
+
+  const numberValue = Number(normalized);
+  if (!Number.isFinite(numberValue)) {
+    throw new Error(`${label} must be a valid number`);
+  }
+
+  return numberValue;
+};
+
+const normalizeTemplePayload = (data) => ({
+  ...data,
+  latitude: normalizeOptionalCoordinate(data.latitude, 'Latitude'),
+  longitude: normalizeOptionalCoordinate(data.longitude, 'Longitude')
+});
+
 export const api = {
   login: async (email, password) => {
     const res = await fetch(`${API_URL}/auth/login`, {
@@ -111,12 +131,12 @@ export const api = {
   
   createTemple: (data) => fetchWithAuth('/temples', {
     method: 'POST',
-    body: JSON.stringify(data)
+    body: JSON.stringify(normalizeTemplePayload(data))
   }),
 
   updateTemple: (id, data) => fetchWithAuth(`/temples/${id}`, {
     method: 'PUT',
-    body: JSON.stringify(data)
+    body: JSON.stringify(normalizeTemplePayload(data))
   }),
 
   submitTemple: (id) => fetchWithAuth(`/temples/${id}/submit`, {
@@ -263,6 +283,22 @@ export const api = {
     method: 'PUT',
     body: JSON.stringify({ reason })
   }),
+
+  withdrawWorkflowRequest: (id) => fetchWithAuth(`/content-submissions/${id}/withdraw`, {
+    method: 'PATCH'
+  }),
+
+  resubmitWorkflowRequest: (id, payload_json) => fetchWithAuth(`/content-submissions/${id}/resubmit`, {
+    method: 'POST',
+    body: JSON.stringify({ payload_json })
+  }),
+
+  addWorkflowComment: (id, comment) => fetchWithAuth(`/content-submissions/${id}/comments`, {
+    method: 'POST',
+    body: JSON.stringify({ comment })
+  }),
+
+  getWorkflowHistory: (id) => fetchWithAuth(`/content-submissions/${id}/history`),
 
   getPlatformAuditLog: () => fetchWithAuth('/content-submissions/audit-log')
 };

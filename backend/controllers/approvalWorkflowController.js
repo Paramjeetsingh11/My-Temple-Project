@@ -78,6 +78,68 @@ exports.trusteeReject = async (req, res) => {
   }
 };
 
+exports.withdrawRequest = async (req, res) => {
+  try {
+    const operatorId = req.user.id;
+    const { id } = req.params;
+    await ApprovalWorkflowService.withdrawRequest(operatorId, id);
+    res.json({
+      success: true,
+      message: 'Request withdrawn successfully'
+    });
+  } catch (error) {
+    const status = String(error.message || '').startsWith('Unauthorized:') ? 403 : 400;
+    res.status(status).json({ success: false, error: error.message });
+  }
+};
+
+exports.resubmitRequest = async (req, res) => {
+  try {
+    const operatorId = req.user.id;
+    const { id } = req.params;
+    const payload = req.body?.payload_json || req.body?.payload || {};
+    const requestId = await ApprovalWorkflowService.resubmitRequest(operatorId, id, payload);
+    res.status(201).json({
+      success: true,
+      message: 'Request resubmitted successfully',
+      data: { requestId }
+    });
+  } catch (error) {
+    const status = String(error.message || '').startsWith('Unauthorized:') ? 403 : 400;
+    res.status(status).json({ success: false, error: error.message });
+  }
+};
+
+exports.addComment = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { comment } = req.body;
+    const commentId = await ApprovalWorkflowService.addComment(req.user, id, comment);
+    res.status(201).json({
+      success: true,
+      message: 'Comment added successfully',
+      data: { commentId }
+    });
+  } catch (error) {
+    const status = String(error.message || '').startsWith('Unauthorized:') ? 403 : 400;
+    res.status(status).json({ success: false, error: error.message });
+  }
+};
+
+exports.getRequestHistory = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const history = await ApprovalWorkflowService.getRequestHistory(req.user, id);
+    res.json({
+      success: true,
+      data: history
+    });
+  } catch (error) {
+    const status = String(error.message || '').startsWith('Unauthorized:') ? 403 : 400;
+    res.status(status).json({ success: false, error: error.message });
+  }
+};
+
 exports.adminApprove = async (req, res) => {
   try {
     const adminId = req.user.id;

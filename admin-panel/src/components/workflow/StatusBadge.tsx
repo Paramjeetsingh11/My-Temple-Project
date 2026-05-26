@@ -9,7 +9,7 @@ import {
   Send 
 } from 'lucide-react';
 
-export type WorkflowStatus = 'PENDING' | 'TRUSTEE_APPROVED' | 'SUPER_ADMIN_APPROVED' | 'PUBLISHED' | 'REJECTED';
+export type WorkflowStatus = 'PENDING' | 'TRUSTEE_APPROVED' | 'SUPER_ADMIN_APPROVED' | 'PUBLISHED' | 'REJECTED' | 'WITHDRAWN' | 'RESUBMITTED';
 
 interface StatusBadgeProps {
   status: WorkflowStatus;
@@ -41,6 +41,16 @@ const statusConfig = {
     label: 'Rejected',
     color: 'bg-rose-100 text-rose-700 border-rose-200',
     icon: XCircle
+  },
+  WITHDRAWN: {
+    label: 'Withdrawn',
+    color: 'bg-gray-100 text-gray-700 border-gray-200',
+    icon: XCircle
+  },
+  RESUBMITTED: {
+    label: 'Resubmitted',
+    color: 'bg-indigo-100 text-indigo-700 border-indigo-200',
+    icon: Send
   }
 };
 

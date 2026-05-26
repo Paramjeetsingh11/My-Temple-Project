@@ -16,7 +16,6 @@ import {
 import { Label } from '@/components/ui/label';
 import { 
   Search, 
-  Filter, 
   RefreshCw, 
   Plus, 
   History, 
@@ -39,6 +38,7 @@ export default function ApprovalsPage() {
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState<any>(null);
+  const [selectedHistory, setSelectedHistory] = useState<any>(null);
   const [temples, setTemples] = useState<any[]>([]);
   
   const [formData, setFormData] = useState({
@@ -63,7 +63,7 @@ export default function ApprovalsPage() {
       }
 
       const [logsData] = await Promise.all([
-        currentUser?.role === 'admin' ? api.getWorkflowAuditLog() : Promise.resolve([])
+        (currentUser?.role === 'admin' || currentUser?.role === 'super_admin') ? api.getWorkflowAuditLog() : Promise.resolve([])
       ]);
       
       setTemples(templeData);
@@ -74,12 +74,12 @@ export default function ApprovalsPage() {
         approvalData = await api.getMyWorkflowRequests();
       } else if (currentUser?.role === 'trustee') {
         approvalData = await api.getWorkflowReviewQueue();
-      } else if (currentUser?.role === 'admin') {
+      } else if (currentUser?.role === 'admin' || currentUser?.role === 'super_admin') {
         approvalData = await api.getAllWorkflowRequests();
       }
       setApprovals(approvalData);
 
-    } catch (err: any) {
+    } catch {
       toast.error('Failed to sync workflow data');
     } finally {
       if (showLoading) setLoading(false);
@@ -92,7 +92,7 @@ export default function ApprovalsPage() {
     return () => clearInterval(interval);
   }, [loadData]);
 
-  const handleAction = async (action: 'verify' | 'approve' | 'publish' | 'reject', id: number) => {
+  const handleAction = async (action: 'verify' | 'approve' | 'publish' | 'reject' | 'withdraw' | 'resubmit', id: number) => {
     try {
       if (action === 'verify') {
         await api.trusteeApproveWorkflow(id, 'Verified via UI');
@@ -108,6 +108,15 @@ export default function ApprovalsPage() {
           throw new Error('Only trustees can reject operator submissions in R2');
         }
         await api.trusteeRejectWorkflow(id, reason);
+      } else if (action === 'withdraw') {
+        await api.withdrawWorkflowRequest(id);
+      } else if (action === 'resubmit') {
+        const request = approvals.find((item) => item.id === id);
+        const currentPayload = request?.payload_json || {};
+        const currentDescription = currentPayload.description || '';
+        const description = prompt('Update the request details before resubmitting:', currentDescription);
+        if (!description) return;
+        await api.resubmitWorkflowRequest(id, { ...currentPayload, description });
       }
       toast.success(action === 'verify' ? 'Published by trustee' : `${action.charAt(0).toUpperCase() + action.slice(1)} successful`);
       loadData(false);
@@ -115,6 +124,27 @@ export default function ApprovalsPage() {
     } catch (err: any) {
       toast.error(err.message || `Action failed: ${action}`);
     }
+  };
+
+  const openDetails = async (approval: any) => {
+    setSelectedRequest(approval);
+    setSelectedHistory(null);
+    setIsDetailsModalOpen(true);
+    try {
+      const history = await api.getWorkflowHistory(approval.id);
+      setSelectedHistory(history);
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to load request history');
+    }
+  };
+
+  const handleAddComment = async (comment: string) => {
+    if (!selectedRequest) return;
+    await api.addWorkflowComment(selectedRequest.id, comment);
+    toast.success('Comment added');
+    const history = await api.getWorkflowHistory(selectedRequest.id);
+    setSelectedHistory(history);
+    loadData(false);
   };
 
   const handleSubmit = async () => {
@@ -188,6 +218,8 @@ export default function ApprovalsPage() {
           <option value="PENDING">Pending</option>
           <option value="PUBLISHED">Published</option>
           <option value="REJECTED">Rejected</option>
+          <option value="WITHDRAWN">Withdrawn</option>
+          <option value="RESUBMITTED">Resubmitted</option>
         </select>
         <select 
           className="bg-gray-50 border-none rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500"
@@ -254,7 +286,7 @@ export default function ApprovalsPage() {
                       variant="outline" 
                       size="sm" 
                       className="flex-1 md:flex-none gap-2"
-                      onClick={() => { setSelectedRequest(approval); setIsDetailsModalOpen(true); }}
+                      onClick={() => openDetails(approval)}
                     >
                       <ExternalLink className="w-4 h-4" />
                       View Details
@@ -266,6 +298,12 @@ export default function ApprovalsPage() {
                         <Button variant="outline" size="sm" className="text-rose-600 border-rose-200 hover:bg-rose-50" onClick={() => handleAction('reject', approval.id)}>Reject</Button>
                         <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => handleAction('verify', approval.id)}>Approve & Publish</Button>
                       </div>
+                    )}
+                    {user?.role === 'operator' && approval.status === 'PENDING' && (
+                      <Button variant="outline" size="sm" className="text-gray-700" onClick={() => handleAction('withdraw', approval.id)}>Withdraw</Button>
+                    )}
+                    {user?.role === 'operator' && approval.status === 'REJECTED' && (
+                      <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={() => handleAction('resubmit', approval.id)}>Resubmit</Button>
                     )}
                   </div>
                 </div>
@@ -281,6 +319,9 @@ export default function ApprovalsPage() {
         onClose={() => setIsDetailsModalOpen(false)}
         request={selectedRequest}
         logs={auditLogs}
+        history={selectedHistory}
+        currentUser={user}
+        onAddComment={handleAddComment}
       />
 
       {/* Submit Modal (Operator Only) */}

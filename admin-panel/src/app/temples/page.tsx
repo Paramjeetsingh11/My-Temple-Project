@@ -39,6 +39,18 @@ const statusTone: Record<string, string> = {
 
 const lifecycleStatus = (temple: any) => temple.lifecycle_status || temple.status || 'DRAFT';
 
+const normalizeOptionalCoordinate = (value: string, label: string) => {
+  const normalized = value.trim();
+  if (!normalized) return null;
+
+  const numberValue = Number(normalized);
+  if (!Number.isFinite(numberValue)) {
+    throw new Error(`${label} must be a valid number`);
+  }
+
+  return numberValue;
+};
+
 export default function TemplesPage() {
   const { role } = useAuth();
   const normalizedRole = normalizeRole(role);
@@ -113,11 +125,17 @@ export default function TemplesPage() {
       return;
     }
     try {
+      const payload = {
+        ...formData,
+        latitude: normalizeOptionalCoordinate(formData.latitude, 'Latitude'),
+        longitude: normalizeOptionalCoordinate(formData.longitude, 'Longitude')
+      };
+
       if (editingTemple) {
-        await api.updateTemple(editingTemple.id, formData);
+        await api.updateTemple(editingTemple.id, payload);
         toast.success('Temple updated');
       } else {
-        await api.createTemple(formData);
+        await api.createTemple(payload);
         toast.success('Temple created as draft');
       }
       setIsModalOpen(false);
@@ -266,8 +284,8 @@ export default function TemplesPage() {
             </div>
             <textarea className="min-h-[90px] rounded-md border px-3 py-2 text-sm" placeholder="Description" value={formData.description} onChange={(event) => setFormData({ ...formData, description: event.target.value })} />
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Input placeholder="Latitude" value={formData.latitude} onChange={(event) => setFormData({ ...formData, latitude: event.target.value })} />
-              <Input placeholder="Longitude" value={formData.longitude} onChange={(event) => setFormData({ ...formData, longitude: event.target.value })} />
+              <Input inputMode="decimal" placeholder="Latitude (optional)" value={formData.latitude} onChange={(event) => setFormData({ ...formData, latitude: event.target.value })} />
+              <Input inputMode="decimal" placeholder="Longitude (optional)" value={formData.longitude} onChange={(event) => setFormData({ ...formData, longitude: event.target.value })} />
             </div>
             <Input placeholder="Image URL" value={formData.image} onChange={(event) => setFormData({ ...formData, image: event.target.value })} />
           </div>

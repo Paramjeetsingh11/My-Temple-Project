@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { 
   Dialog, 
   DialogContent, 
@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { WorkflowTimeline } from './WorkflowTimeline';
-import { StatusBadge, WorkflowStatus } from './StatusBadge';
+import { StatusBadge } from './StatusBadge';
 import { AuditLogViewer } from './AuditLogViewer';
 
 interface ApprovalDetailsModalProps {
@@ -18,10 +18,20 @@ interface ApprovalDetailsModalProps {
   onClose: () => void;
   request: any;
   logs: any[];
+  history?: any;
+  currentUser?: any;
+  onAddComment?: (comment: string) => Promise<void>;
 }
 
-export function ApprovalDetailsModal({ isOpen, onClose, request, logs }: ApprovalDetailsModalProps) {
+export function ApprovalDetailsModal({ isOpen, onClose, request, logs, history, currentUser, onAddComment }: ApprovalDetailsModalProps) {
+  const [comment, setComment] = useState('');
+  const [submittingComment, setSubmittingComment] = useState(false);
+
   if (!request) return null;
+
+  const auditLogs = history?.auditLogs || logs.filter(l => l.request_id === request.id);
+  const comments = history?.comments || [];
+  const canComment = ['operator', 'trustee', 'super_admin', 'admin'].includes(currentUser?.role);
 
   // Transform logs into timeline steps
   const timelineSteps = [
@@ -50,9 +60,21 @@ export function ApprovalDetailsModal({ isOpen, onClose, request, logs }: Approva
     {
       label: 'Published to Live',
       status: request.status === 'PUBLISHED' ? 'completed' as const : 
-              request.status === 'SUPER_ADMIN_APPROVED' ? 'current' as const : 'pending' as const
+              request.status === 'SUPER_ADMIN_APPROVED' ? 'current' as const :
+              request.status === 'WITHDRAWN' || request.status === 'RESUBMITTED' ? 'failed' as const : 'pending' as const
     }
   ];
+
+  const submitComment = async () => {
+    if (!comment.trim() || !onAddComment) return;
+    setSubmittingComment(true);
+    try {
+      await onAddComment(comment.trim());
+      setComment('');
+    } finally {
+      setSubmittingComment(false);
+    }
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -97,9 +119,48 @@ export function ApprovalDetailsModal({ isOpen, onClose, request, logs }: Approva
                 </div>
               )}
 
+              {request.remarks && (
+                <div className="p-4 bg-blue-50 border border-blue-100 rounded-xl">
+                  <h4 className="text-blue-800 font-bold mb-1">Approval Notes</h4>
+                  <p className="text-blue-700">{request.remarks}</p>
+                </div>
+              )}
+
+              <div className="space-y-3">
+                <h4 className="font-semibold text-gray-900 border-b pb-2">Workflow Comments</h4>
+                {comments.length === 0 ? (
+                  <p className="text-sm text-gray-500">No comments yet.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {comments.map((entry: any) => (
+                      <div key={entry.id} className="rounded-xl border bg-gray-50 p-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <p className="text-sm font-semibold text-gray-900">{entry.comment_by_name || 'User'}</p>
+                          <p className="text-xs text-gray-400">{new Date(entry.created_at).toLocaleString()}</p>
+                        </div>
+                        <p className="mt-1 text-sm text-gray-700 whitespace-pre-wrap">{entry.comment}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {canComment && (
+                  <div className="space-y-2">
+                    <textarea
+                      className="w-full min-h-[88px] rounded-xl border bg-white p-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      value={comment}
+                      onChange={(event) => setComment(event.target.value)}
+                      placeholder="Add a workflow comment..."
+                    />
+                    <Button size="sm" onClick={submitComment} disabled={!comment.trim() || submittingComment}>
+                      {submittingComment ? 'Adding...' : 'Add Comment'}
+                    </Button>
+                  </div>
+                )}
+              </div>
+
               <div className="space-y-4">
                 <h4 className="font-semibold text-gray-900 border-b pb-2">Audit History</h4>
-                <AuditLogViewer logs={logs.filter(l => l.request_id === request.id)} />
+                <AuditLogViewer logs={auditLogs} />
               </div>
             </div>
 

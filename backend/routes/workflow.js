@@ -11,6 +11,10 @@ router.post('/request', verifyToken, authorizeRoles('OPERATOR'), workflowControl
 router.get('/review-queue', verifyToken, authorizeRoles('TRUSTEE'), workflowController.getReviewQueue);
 router.put('/trustee-approve/:id', verifyToken, authorizeRoles('TRUSTEE'), workflowController.trusteeApprove);
 router.put('/trustee-reject/:id', verifyToken, authorizeRoles('TRUSTEE'), workflowController.trusteeReject);
+router.patch('/withdraw/:id', verifyToken, authorizeRoles('OPERATOR'), workflowController.withdrawRequest);
+router.post('/resubmit/:id', verifyToken, authorizeRoles('OPERATOR'), workflowController.resubmitRequest);
+router.post('/comments/:id', verifyToken, authorizeRoles('OPERATOR', 'TRUSTEE', 'SUPER_ADMIN'), workflowController.addComment);
+router.get('/history/:id', verifyToken, authorizeRoles('OPERATOR', 'TRUSTEE', 'SUPER_ADMIN'), workflowController.getRequestHistory);
 
 // Super Admin routes
 router.put('/admin-approve/:id', verifyToken, authorizeRoles('SUPER_ADMIN'), workflowController.adminApprove);
