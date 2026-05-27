@@ -47,6 +47,15 @@ class ApprovalWorkflowService {
     const request = await ApprovalWorkflowModel.getRequestById(requestId);
     if (!request) throw new Error('Request not found');
 
+    if (request.request_type === 'TEMPLE_CONTENT_UPDATE') {
+      const TempleContentService = require('./templeContentGovernanceService');
+      const { db } = require('../config/db');
+      const [draftRows] = await db.query('SELECT id FROM temple_content_drafts WHERE request_id = ?', [requestId]);
+      if (!draftRows[0]) throw new Error('Linked temple content draft not found');
+      await TempleContentService.approveDraft(trusteeId, draftRows[0].id, remarks);
+      return;
+    }
+
     const ownsTemple = await TenantAccessModel.isTrusteeTempleOwner(trusteeId, request.temple_id);
     if (!ownsTemple || Number(request.assigned_trustee_id) !== Number(trusteeId)) {
       throw new Error('Unauthorized: request does not belong to this trustee ecosystem');
@@ -97,6 +106,15 @@ class ApprovalWorkflowService {
     const request = await ApprovalWorkflowModel.getRequestById(requestId);
     if (!request) throw new Error('Request not found');
 
+    if (request.request_type === 'TEMPLE_CONTENT_UPDATE') {
+      const TempleContentService = require('./templeContentGovernanceService');
+      const { db } = require('../config/db');
+      const [draftRows] = await db.query('SELECT id FROM temple_content_drafts WHERE request_id = ?', [requestId]);
+      if (!draftRows[0]) throw new Error('Linked temple content draft not found');
+      await TempleContentService.rejectDraft(trusteeId, draftRows[0].id, reason);
+      return;
+    }
+
     const ownsTemple = await TenantAccessModel.isTrusteeTempleOwner(trusteeId, request.temple_id);
     if (!ownsTemple || Number(request.assigned_trustee_id) !== Number(trusteeId)) {
       throw new Error('Unauthorized: request does not belong to this trustee ecosystem');
@@ -144,6 +162,15 @@ class ApprovalWorkflowService {
     const request = await ApprovalWorkflowModel.getRequestById(requestId);
     if (!request) throw new Error('Request not found');
 
+    if (request.request_type === 'TEMPLE_CONTENT_UPDATE') {
+      const TempleContentService = require('./templeContentGovernanceService');
+      const { db } = require('../config/db');
+      const [draftRows] = await db.query('SELECT id FROM temple_content_drafts WHERE request_id = ?', [requestId]);
+      if (!draftRows[0]) throw new Error('Linked temple content draft not found');
+      await TempleContentService.withdrawDraft(operatorId, draftRows[0].id);
+      return;
+    }
+
     if (Number(request.submitted_by) !== Number(operatorId)) {
       throw new Error('Unauthorized: you can only withdraw your own requests');
     }
@@ -173,6 +200,15 @@ class ApprovalWorkflowService {
   static async resubmitRequest(operatorId, requestId, payload) {
     const request = await ApprovalWorkflowModel.getRequestById(requestId);
     if (!request) throw new Error('Request not found');
+
+    if (request.request_type === 'TEMPLE_CONTENT_UPDATE') {
+      const TempleContentService = require('./templeContentGovernanceService');
+      const { db } = require('../config/db');
+      const [draftRows] = await db.query('SELECT id FROM temple_content_drafts WHERE request_id = ?', [requestId]);
+      if (!draftRows[0]) throw new Error('Linked temple content draft not found');
+      const result = await TempleContentService.resubmitDraft(operatorId, draftRows[0].id, payload || {});
+      return result.requestId;
+    }
 
     if (Number(request.submitted_by) !== Number(operatorId)) {
       throw new Error('Unauthorized: you can only resubmit your own requests');

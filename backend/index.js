@@ -21,6 +21,7 @@ const trusteeRoutes = require('./routes/trustee');
 const operatorRoutes = require('./routes/operator');
 const superAdminRoutes = require('./routes/superAdmin');
 const workflowRoutes = require('./routes/workflow');
+const templeContentGovernanceRoutes = require('./routes/templeContentGovernance');
 const { verifyEmailService } = require('./utils/emailService');
 
 
@@ -116,6 +117,7 @@ app.use('/api/trustee', trusteeRoutes);
 app.use('/api/operator', operatorRoutes);
 app.use('/api/super-admin', superAdminRoutes);
 app.use('/api/workflow', workflowRoutes);
+app.use('/api/temple-content', templeContentGovernanceRoutes);
 
 app.get('/', (req, res) => res.send('Tirtha Kshetra API Running'));
 

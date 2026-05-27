@@ -44,8 +44,51 @@ export default function ApprovalsPage() {
   const [formData, setFormData] = useState({
     temple_id: '',
     update_type: 'AARTI_UPDATE',
-    description: ''
+    description: '',
+    history: '',
+    timings: '',
+    facilities: '',
+    rules: '',
+    contact_information: '',
+    announcements: '',
+    images_metadata: ''
   });
+
+  const emptyFormData = {
+    temple_id: '',
+    update_type: 'AARTI_UPDATE',
+    description: '',
+    history: '',
+    timings: '',
+    facilities: '',
+    rules: '',
+    contact_information: '',
+    announcements: '',
+    images_metadata: ''
+  };
+
+  const parseRequestPayload = (payload: any) => {
+    if (!payload) return {};
+    if (typeof payload === 'object') return payload;
+    try {
+      return JSON.parse(payload);
+    } catch {
+      return {};
+    }
+  };
+
+  const parseListField = (value: string) => value
+    .split('\n')
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  const parseKeyValueField = (value: string) => Object.fromEntries(
+    value
+      .split('\n')
+      .map((line) => line.split(':').map((part) => part.trim()))
+      .filter((parts) => parts[0])
+      .map(([key, ...rest]) => [key, rest.join(':')])
+  );
 
   const loadData = useCallback(async (showLoading = true) => {
     try {
@@ -112,11 +155,14 @@ export default function ApprovalsPage() {
         await api.withdrawWorkflowRequest(id);
       } else if (action === 'resubmit') {
         const request = approvals.find((item) => item.id === id);
-        const currentPayload = request?.payload_json || {};
-        const currentDescription = currentPayload.description || '';
+        const currentPayload = parseRequestPayload(request?.payload_json);
+        const currentContent = currentPayload.new_content || currentPayload;
+        const currentDescription = currentContent.description || '';
         const description = prompt('Update the request details before resubmitting:', currentDescription);
         if (!description) return;
-        await api.resubmitWorkflowRequest(id, { ...currentPayload, description });
+        await api.resubmitWorkflowRequest(id, request?.request_type === 'TEMPLE_CONTENT_UPDATE'
+          ? { ...currentContent, description }
+          : { ...currentPayload, description });
       }
       toast.success(action === 'verify' ? 'Published by trustee' : `${action.charAt(0).toUpperCase() + action.slice(1)} successful`);
       loadData(false);
@@ -153,15 +199,40 @@ export default function ApprovalsPage() {
       return;
     }
     try {
-      await api.submitWorkflowRequest({
-        request_type: formData.update_type,
-        temple_id: parseInt(formData.temple_id),
-        payload_json: { description: formData.description },
-        remarks: 'Submitted via Enterprise UI'
-      });
+      if (formData.update_type === 'TEMPLE_CONTENT_UPDATE') {
+        const content: any = {};
+        if (formData.description.trim()) content.description = formData.description.trim();
+        if (formData.history.trim()) content.history = formData.history.trim();
+        if (formData.timings.trim()) content.timings = formData.timings.trim();
+        if (formData.rules.trim()) content.rules = formData.rules.trim();
+        if (formData.facilities.trim()) content.facilities = parseListField(formData.facilities);
+        if (formData.announcements.trim()) content.announcements = parseListField(formData.announcements);
+        if (formData.contact_information.trim()) content.contact_information = parseKeyValueField(formData.contact_information);
+        if (formData.images_metadata.trim()) {
+          content.images_metadata = parseListField(formData.images_metadata).map((caption) => ({ caption }));
+        }
+
+        if (Object.keys(content).length === 0) {
+          toast.error('Add at least one content change');
+          return;
+        }
+
+        const draft = await api.createTempleContentDraft({
+          temple_id: parseInt(formData.temple_id),
+          content
+        });
+        await api.submitTempleContentDraft(draft.id);
+      } else {
+        await api.submitWorkflowRequest({
+          request_type: formData.update_type,
+          temple_id: parseInt(formData.temple_id),
+          payload_json: { description: formData.description },
+          remarks: 'Submitted via Enterprise UI'
+        });
+      }
       toast.success('Workflow request submitted');
       setIsSubmitModalOpen(false);
-      setFormData({ temple_id: '', update_type: 'AARTI_UPDATE', description: '' });
+      setFormData(emptyFormData);
       loadData(false);
     } catch (err: any) {
       toast.error(err.message || 'Submission failed');
@@ -227,6 +298,7 @@ export default function ApprovalsPage() {
           onChange={(e) => setTypeFilter(e.target.value)}
         >
           <option value="ALL">All Types</option>
+          <option value="TEMPLE_CONTENT_UPDATE">Temple Content</option>
           <option value="AARTI_UPDATE">Aarti Update</option>
           <option value="EVENT_UPDATE">Event Update</option>
         </select>
@@ -326,7 +398,7 @@ export default function ApprovalsPage() {
 
       {/* Submit Modal (Operator Only) */}
       <Dialog open={isSubmitModalOpen} onOpenChange={setIsSubmitModalOpen}>
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent className="sm:max-w-[720px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Create Workflow Request</DialogTitle>
           </DialogHeader>
@@ -351,17 +423,55 @@ export default function ApprovalsPage() {
               >
                 <option value="AARTI_UPDATE">Aarti Schedule Change</option>
                 <option value="EVENT_UPDATE">Temple Event Update</option>
+                <option value="TEMPLE_CONTENT_UPDATE">Temple Content Change</option>
               </select>
             </div>
-            <div className="space-y-2">
-              <Label>Description of Changes</Label>
-              <textarea 
-                className="w-full min-h-[120px] p-3 bg-gray-50 border-none rounded-xl text-sm"
-                value={formData.description}
-                onChange={(e) => setFormData({...formData, description: e.target.value})}
-                placeholder="Detail what exactly needs to be modified..."
-              />
-            </div>
+            {formData.update_type === 'TEMPLE_CONTENT_UPDATE' ? (
+              <div className="grid gap-4">
+                <div className="space-y-2">
+                  <Label>Temple Description</Label>
+                  <textarea className="w-full min-h-[90px] p-3 bg-gray-50 border-none rounded-xl text-sm" value={formData.description} onChange={(e) => setFormData({...formData, description: e.target.value})} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Temple History</Label>
+                  <textarea className="w-full min-h-[90px] p-3 bg-gray-50 border-none rounded-xl text-sm" value={formData.history} onChange={(e) => setFormData({...formData, history: e.target.value})} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Timings</Label>
+                  <Input value={formData.timings} onChange={(e) => setFormData({...formData, timings: e.target.value})} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Facilities</Label>
+                  <textarea className="w-full min-h-[76px] p-3 bg-gray-50 border-none rounded-xl text-sm" value={formData.facilities} onChange={(e) => setFormData({...formData, facilities: e.target.value})} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Rules</Label>
+                  <textarea className="w-full min-h-[76px] p-3 bg-gray-50 border-none rounded-xl text-sm" value={formData.rules} onChange={(e) => setFormData({...formData, rules: e.target.value})} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Contact Information</Label>
+                  <textarea className="w-full min-h-[76px] p-3 bg-gray-50 border-none rounded-xl text-sm" value={formData.contact_information} onChange={(e) => setFormData({...formData, contact_information: e.target.value})} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Announcements</Label>
+                  <textarea className="w-full min-h-[76px] p-3 bg-gray-50 border-none rounded-xl text-sm" value={formData.announcements} onChange={(e) => setFormData({...formData, announcements: e.target.value})} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Image Metadata</Label>
+                  <textarea className="w-full min-h-[76px] p-3 bg-gray-50 border-none rounded-xl text-sm" value={formData.images_metadata} onChange={(e) => setFormData({...formData, images_metadata: e.target.value})} />
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <Label>Description of Changes</Label>
+                <textarea 
+                  className="w-full min-h-[120px] p-3 bg-gray-50 border-none rounded-xl text-sm"
+                  value={formData.description}
+                  onChange={(e) => setFormData({...formData, description: e.target.value})}
+                  placeholder="Detail what exactly needs to be modified..."
+                />
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsSubmitModalOpen(false)}>Cancel</Button>

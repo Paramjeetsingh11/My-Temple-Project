@@ -32,6 +32,14 @@ export function ApprovalDetailsModal({ isOpen, onClose, request, logs, history, 
   const auditLogs = history?.auditLogs || logs.filter(l => l.request_id === request.id);
   const comments = history?.comments || [];
   const canComment = ['operator', 'trustee', 'super_admin', 'admin'].includes(currentUser?.role);
+  const requestPayload = typeof request.payload_json === 'string'
+    ? (() => {
+        try { return JSON.parse(request.payload_json); } catch { return {}; }
+      })()
+    : request.payload_json || {};
+  const isTempleContentRequest = request.request_type === 'TEMPLE_CONTENT_UPDATE';
+  const oldContent = requestPayload.previous_content || {};
+  const newContent = requestPayload.new_content || {};
 
   // Transform logs into timeline steps
   const timelineSteps = [
@@ -105,9 +113,22 @@ export function ApprovalDetailsModal({ isOpen, onClose, request, logs, history, 
 
               <div className="space-y-2">
                 <h4 className="font-semibold text-gray-900">Proposed Changes</h4>
-                <pre className="bg-gray-900 text-green-400 p-4 rounded-xl text-sm font-mono overflow-x-auto border border-gray-800 shadow-inner">
-                  {JSON.stringify(request.payload_json, null, 2)}
-                </pre>
+                {isTempleContentRequest ? (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div className="rounded-xl border bg-gray-50 p-4">
+                      <p className="text-xs font-semibold uppercase text-gray-500 mb-3">Old Content</p>
+                      <pre className="text-sm whitespace-pre-wrap break-words text-gray-700">{JSON.stringify(oldContent, null, 2)}</pre>
+                    </div>
+                    <div className="rounded-xl border bg-emerald-50 p-4">
+                      <p className="text-xs font-semibold uppercase text-emerald-700 mb-3">New Content</p>
+                      <pre className="text-sm whitespace-pre-wrap break-words text-emerald-900">{JSON.stringify(newContent, null, 2)}</pre>
+                    </div>
+                  </div>
+                ) : (
+                  <pre className="bg-gray-900 text-green-400 p-4 rounded-xl text-sm font-mono overflow-x-auto border border-gray-800 shadow-inner">
+                    {JSON.stringify(requestPayload, null, 2)}
+                  </pre>
+                )}
               </div>
 
               {request.rejection_reason && (

@@ -301,4 +301,39 @@ export const api = {
   getWorkflowHistory: (id) => fetchWithAuth(`/content-submissions/${id}/history`),
 
   getPlatformAuditLog: () => fetchWithAuth('/content-submissions/audit-log')
+  ,
+
+  // Phase 6 Temple Content Governance
+  createTempleContentDraft: (data) => fetchWithAuth('/temple-content/drafts', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  updateTempleContentDraft: (id, data) => fetchWithAuth(`/temple-content/drafts/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  }),
+  submitTempleContentDraft: (id) => fetchWithAuth(`/temple-content/drafts/${id}/submit`, {
+    method: 'POST'
+  }),
+  withdrawTempleContentDraft: (id) => fetchWithAuth(`/temple-content/drafts/${id}/withdraw`, {
+    method: 'PATCH'
+  }),
+  resubmitTempleContentDraft: (id, data) => fetchWithAuth(`/temple-content/drafts/${id}/resubmit`, {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  approveTempleContentDraft: (id, notes) => fetchWithAuth(`/temple-content/drafts/${id}/approve`, {
+    method: 'PUT',
+    body: JSON.stringify({ notes })
+  }),
+  rejectTempleContentDraft: (id, reason) => fetchWithAuth(`/temple-content/drafts/${id}/reject`, {
+    method: 'PUT',
+    body: JSON.stringify({ reason })
+  }),
+  getMyTempleContentDrafts: () => fetchWithAuth('/temple-content/drafts/mine'),
+  getTempleContentReviewQueue: () => fetchWithAuth('/temple-content/review-queue'),
+  compareTempleContentDraft: (id) => fetchWithAuth(`/temple-content/drafts/${id}/compare`),
+  getTempleContentHistory: (templeId) => fetchWithAuth(`/temple-content/history/${templeId}`),
+  getTempleContentVersions: (templeId) => fetchWithAuth(`/temple-content/versions/${templeId}`),
+  compareTempleContentVersions: (templeId, from, to) => fetchWithAuth(`/temple-content/versions/${templeId}/compare?from=${from}&to=${to}`)
 };
