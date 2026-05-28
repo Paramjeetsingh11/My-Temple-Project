@@ -149,8 +149,18 @@ const HomeScreen = ({ navigation }) => {
         authService.getMe()
       ]);
       
+      // Deduplicate by ID — guard against any backend queries returning duplicate temple rows
+      const uniqueTemples = [];
+      const templeIds = new Set();
+      (Array.isArray(templeData) ? templeData : []).forEach((t) => {
+        if (t && t.id && !templeIds.has(t.id)) {
+          templeIds.add(t.id);
+          uniqueTemples.push(t);
+        }
+      });
+
       // Dynamic distance simulation (deterministic based on ID for MVP)
-      const dataWithDistance = templeData.map(t => ({
+      const dataWithDistance = uniqueTemples.map(t => ({
         ...t,
         distance: `${(2 + (t.id % 5) * 1.5).toFixed(1)}km`
       }));
@@ -161,12 +171,10 @@ const HomeScreen = ({ navigation }) => {
       setUser(userData);
       
       // Fetch events
-      const eventPromises = templeData.slice(0, 3).map(t => templeService.getEvents(t.id));
+      const eventPromises = uniqueTemples.slice(0, 3).map(t => templeService.getEvents(t.id));
       const eventResults = await Promise.all(eventPromises);
       setAllEvents(eventResults.flat());
     } catch (err) {
-
-
       console.error('Failed to load home data', err);
     } finally {
       setLoading(false);

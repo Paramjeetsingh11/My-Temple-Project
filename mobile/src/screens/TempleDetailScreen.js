@@ -10,6 +10,18 @@ import { templeService, favoriteService } from '../api/services';
 
 const HEADER_SCROLL_THRESHOLD = 280;
 
+const buildStableKey = (prefix, item, index, fields = []) => {
+  const parts = fields
+    .map((field) => item?.[field])
+    .filter((value) => value !== undefined && value !== null && value !== '');
+
+  if (item?.id !== undefined && item?.id !== null && item?.id !== '') {
+    parts.unshift(item.id);
+  }
+
+  return `${prefix}-${parts.join('-') || 'item'}-${index}`;
+};
+
 const TempleDetailScreen = ({ route, navigation }) => {
   const { id, templeId, temple: initialTemple } = route.params || {};
   const effectiveTempleId = id || templeId || initialTemple?.id;
@@ -33,7 +45,7 @@ const TempleDetailScreen = ({ route, navigation }) => {
       const ampm = h >= 12 ? 'PM' : 'AM';
       const h12 = h % 12 || 12;
       return `${h12}:${minutes} ${ampm}`;
-    } catch (e) {
+    } catch (_e) {
       return timeStr;
     }
   };
@@ -212,9 +224,9 @@ const TempleDetailScreen = ({ route, navigation }) => {
         {/* ── Hero image ── */}
         <View className="relative">
           <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
-            {(temple.images || [temple.image || 'https://images.unsplash.com/photo-1544011501-a992d975a239?q=80&w=2000&auto=format&fit=crop']).map((image) => (
+            {(temple.images || [temple.image || 'https://images.unsplash.com/photo-1544011501-a992d975a239?q=80&w=2000&auto=format&fit=crop']).map((image, index) => (
               <ExpoImage
-                key={image}
+                key={`temple-image-${image || 'fallback'}-${index}`}
                 source={{ uri: image }}
                 style={{ width, height: 440 }}
                 contentFit="cover"
@@ -372,7 +384,10 @@ const TempleDetailScreen = ({ route, navigation }) => {
                 <ActivityIndicator color={COLORS.primary} />
               ) : Array.isArray(aartiList) && aartiList.length > 0 ? (
                 aartiList.map((aarti, index) => (
-                  <View key={index} className={`flex-col ${index < aartiList.length - 1 ? 'mb-4 pb-4 border-b border-orange-100' : ''}`}>
+                  <View
+                    key={buildStableKey('aarti', aarti, index, ['temple_id', 'aarti_name', 'start_time', 'end_time'])}
+                    className={`flex-col ${index < aartiList.length - 1 ? 'mb-4 pb-4 border-b border-orange-100' : ''}`}
+                  >
                     <View className="flex-row justify-between items-center">
                       <View className="flex-row items-center">
                         <View className="w-2 h-2 rounded-full bg-primary mr-3" />
@@ -407,7 +422,10 @@ const TempleDetailScreen = ({ route, navigation }) => {
               <ActivityIndicator color={COLORS.primary} />
             ) : Array.isArray(eventList) && eventList.length > 0 ? (
               eventList.map((event, index) => (
-                <View key={index} className="bg-gray-50 p-5 rounded-3xl mb-4 border border-gray-100">
+                <View
+                  key={buildStableKey('event', event, index, ['temple_id', 'name', 'date'])}
+                  className="bg-gray-50 p-5 rounded-3xl mb-4 border border-gray-100"
+                >
                   <Text className="text-lg font-bold text-dark">{event.name}</Text>
                   <Text className="text-primary font-bold text-xs mt-1">{new Date(event.date).toLocaleDateString()}</Text>
                   <Text className="text-gray-500 mt-2 leading-5">{event.description}</Text>

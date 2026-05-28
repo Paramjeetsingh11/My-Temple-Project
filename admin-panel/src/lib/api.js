@@ -335,5 +335,39 @@ export const api = {
   compareTempleContentDraft: (id) => fetchWithAuth(`/temple-content/drafts/${id}/compare`),
   getTempleContentHistory: (templeId) => fetchWithAuth(`/temple-content/history/${templeId}`),
   getTempleContentVersions: (templeId) => fetchWithAuth(`/temple-content/versions/${templeId}`),
-  compareTempleContentVersions: (templeId, from, to) => fetchWithAuth(`/temple-content/versions/${templeId}/compare?from=${from}&to=${to}`)
+  compareTempleContentVersions: (templeId, from, to) => fetchWithAuth(`/temple-content/versions/${templeId}/compare?from=${from}&to=${to}`),
+
+  // ============================================
+  // Phase 7 — Aarti Governance
+  // ============================================
+  createAartiDraft: (data) => fetchWithAuth('/aarti', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  updateAartiDraft: (id, data) => fetchWithAuth(`/aarti/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  }),
+  submitAartiDraft: (id) => fetchWithAuth(`/aarti/${id}/submit`, {
+    method: 'POST'
+  }),
+  withdrawAartiDraft: (id) => fetchWithAuth(`/aarti/${id}/withdraw`, {
+    method: 'PATCH'
+  }),
+  resubmitAartiDraft: (id, data) => fetchWithAuth(`/aarti/${id}/resubmit`, {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  approveAartiDraft: (id, notes) => fetchWithAuth(`/aarti/${id}/approve`, {
+    method: 'POST',
+    body: JSON.stringify({ notes })
+  }),
+  rejectAartiDraft: (id, reason) => fetchWithAuth(`/aarti/${id}/reject`, {
+    method: 'POST',
+    body: JSON.stringify({ reason })
+  }),
+  getMyAartiDrafts: () => fetchWithAuth('/aarti/drafts/my'),
+  getAartiReviewQueue: () => fetchWithAuth('/aarti/review/queue'),
+  getAartiHistory: (id) => fetchWithAuth(`/aarti/${id}/history`),
+  getAartiVersions: (id) => fetchWithAuth(`/aarti/${id}/versions`)
 };

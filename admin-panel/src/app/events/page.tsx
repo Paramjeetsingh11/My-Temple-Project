@@ -32,7 +32,13 @@ export default function EventsPage() {
 
   const loadTemples = async () => {
     try {
-      const data = await api.getTemples();
+      const rawData = await api.getTemples();
+      // Deduplicate by ID - guard against backend JOIN producing duplicate rows
+      const uniqueMap = new Map<number, any>();
+      (Array.isArray(rawData) ? rawData : []).forEach((t: any) => {
+        if (!uniqueMap.has(t.id)) uniqueMap.set(t.id, t);
+      });
+      const data = Array.from(uniqueMap.values());
       setTemples(data);
       if (data.length > 0) {
         handleTempleSelect(data[0]);

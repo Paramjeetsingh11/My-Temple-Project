@@ -56,6 +56,15 @@ class ApprovalWorkflowService {
       return;
     }
 
+    if (request.request_type === 'AARTI_GOVERNANCE_UPDATE') {
+      const AartiGovernanceService = require('./aartiGovernanceService');
+      const { db } = require('../config/db');
+      const [draftRows] = await db.query('SELECT id FROM aarti_drafts WHERE request_id = ?', [requestId]);
+      if (!draftRows[0]) throw new Error('Linked aarti draft not found');
+      await AartiGovernanceService.approveDraft(trusteeId, draftRows[0].id, remarks);
+      return;
+    }
+
     const ownsTemple = await TenantAccessModel.isTrusteeTempleOwner(trusteeId, request.temple_id);
     if (!ownsTemple || Number(request.assigned_trustee_id) !== Number(trusteeId)) {
       throw new Error('Unauthorized: request does not belong to this trustee ecosystem');
@@ -115,6 +124,15 @@ class ApprovalWorkflowService {
       return;
     }
 
+    if (request.request_type === 'AARTI_GOVERNANCE_UPDATE') {
+      const AartiGovernanceService = require('./aartiGovernanceService');
+      const { db } = require('../config/db');
+      const [draftRows] = await db.query('SELECT id FROM aarti_drafts WHERE request_id = ?', [requestId]);
+      if (!draftRows[0]) throw new Error('Linked aarti draft not found');
+      await AartiGovernanceService.rejectDraft(trusteeId, draftRows[0].id, reason);
+      return;
+    }
+
     const ownsTemple = await TenantAccessModel.isTrusteeTempleOwner(trusteeId, request.temple_id);
     if (!ownsTemple || Number(request.assigned_trustee_id) !== Number(trusteeId)) {
       throw new Error('Unauthorized: request does not belong to this trustee ecosystem');
@@ -171,6 +189,15 @@ class ApprovalWorkflowService {
       return;
     }
 
+    if (request.request_type === 'AARTI_GOVERNANCE_UPDATE') {
+      const AartiGovernanceService = require('./aartiGovernanceService');
+      const { db } = require('../config/db');
+      const [draftRows] = await db.query('SELECT id FROM aarti_drafts WHERE request_id = ?', [requestId]);
+      if (!draftRows[0]) throw new Error('Linked aarti draft not found');
+      await AartiGovernanceService.withdrawDraft(operatorId, draftRows[0].id);
+      return;
+    }
+
     if (Number(request.submitted_by) !== Number(operatorId)) {
       throw new Error('Unauthorized: you can only withdraw your own requests');
     }
@@ -207,6 +234,15 @@ class ApprovalWorkflowService {
       const [draftRows] = await db.query('SELECT id FROM temple_content_drafts WHERE request_id = ?', [requestId]);
       if (!draftRows[0]) throw new Error('Linked temple content draft not found');
       const result = await TempleContentService.resubmitDraft(operatorId, draftRows[0].id, payload || {});
+      return result.requestId;
+    }
+
+    if (request.request_type === 'AARTI_GOVERNANCE_UPDATE') {
+      const AartiGovernanceService = require('./aartiGovernanceService');
+      const { db } = require('../config/db');
+      const [draftRows] = await db.query('SELECT id FROM aarti_drafts WHERE request_id = ?', [requestId]);
+      if (!draftRows[0]) throw new Error('Linked aarti draft not found');
+      const result = await AartiGovernanceService.resubmitDraft(operatorId, draftRows[0].id, payload || {});
       return result.requestId;
     }
 

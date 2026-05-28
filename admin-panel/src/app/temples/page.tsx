@@ -74,8 +74,13 @@ export default function TemplesPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const templeData = isTrustee ? await api.getMyTemples() : await api.getTemples();
-      setTemples(templeData);
+      const rawData = isTrustee ? await api.getMyTemples() : await api.getTemples();
+      // Deduplicate by ID - guard against backend JOIN producing duplicate rows
+      const uniqueMap = new Map<number, any>();
+      (Array.isArray(rawData) ? rawData : []).forEach((t: any) => {
+        if (!uniqueMap.has(t.id)) uniqueMap.set(t.id, t);
+      });
+      setTemples(Array.from(uniqueMap.values()));
       if (isSuperAdmin) {
         setUsers(await api.getUsers());
       }

@@ -55,7 +55,18 @@ export default function TrusteeOperatorsPage() {
         api.getAvailableOperators(),
       ]);
       setOperators(Array.isArray(operatorData) ? operatorData : []);
-      setTemples(Array.isArray(templeData) ? templeData : []);
+      
+      // Deduplicate by ID — guard against duplicate temple entries
+      const uniqueTemples: any[] = [];
+      const templeIds = new Set<number>();
+      (Array.isArray(templeData) ? templeData : []).forEach((t: any) => {
+        if (t && t.id && !templeIds.has(t.id)) {
+          templeIds.add(t.id);
+          uniqueTemples.push(t);
+        }
+      });
+      setTemples(uniqueTemples);
+      
       setUsers(Array.isArray(userData) ? userData : []);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to load trustee operators');

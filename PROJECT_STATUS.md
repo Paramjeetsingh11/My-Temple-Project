@@ -1,7 +1,238 @@
 # Tirtha Kshetra Digital Platform - Project Status
 
 ## Current Development Phase
-Phase 7 - Aarti Management Completion (RECOMMENDED NEXT)
+Phase 7 - Aarti Management Completion (VALIDATED; Phase 8 is the recommended next phase)
+
+---
+
+## 2026-05-28 - Platform Stabilization Fix (Dynamic Temple Public Detail Architecture)
+
+### Status
+PASSED. Stabilized the dynamic temple architecture required before Phase 8. Public/mobile temple detail pages now load DB-backed published temples correctly for both anonymous public reads and authenticated devotee sessions, while trustee/operator tenant isolation remains enforced.
+
+### Root Cause
+- The mobile/public temple detail screen calls `GET /api/temples/:id` through a shared API client that sends the devotee auth token when the user is logged in.
+- The backend detail endpoint treated every authenticated request as staff/tenant-scoped. `DEVOTEE` and legacy `USER` roles were routed through tenant ownership checks, so published public temples returned `403 Unauthorized: temple is outside your permitted scope`.
+- Public list reads and anonymous detail reads were working, which made the architecture inconsistent across static/demo browsing, authenticated devotee browsing, trustee-owned dynamic temples, and public-safe APIs.
+
+### Architecture Issue Identified
+- Public temple data and tenant-owned temple management were sharing one route without a clear role split.
+- Staff roles need scoped tenant access: Super Admin all temples, Trustee owned temples, Operator assigned temples.
+- Devotee and anonymous reads need public-safe access to only `ACTIVE`/`published` plus `visibility = public` temples.
+- Temple detail lookup needed to support both numeric IDs and slugs so dynamic DB records are not coupled to static/demo assumptions.
+
+### Fix Implemented
+- Added a staff/public role split in `backend/controllers/templeController.js`.
+- `GET /api/temples` and `GET /api/temples/:id` now return public-safe payloads for anonymous/devotee users and full tenant payloads only for staff roles.
+- `GET /api/temples/:id` now supports numeric ID and slug lookups.
+- Public detail access now requires both published/active status and public visibility.
+- Added first-class public aliases:
+  - `GET /api/public/temples`
+  - `GET /api/public/temples/:id`
+- Tightened fallback public access logic in `TenantAccessModel.canAccessTemple` to require published/active and public visibility together.
+- Added `backend/test-dynamic-temple-public.js` covering public list/detail, slug detail, authenticated devotee detail, private/unpublished exclusion, trustee-owned dynamic temples, and cross-tenant denial.
+
+### APIs Modified
+- `GET /api/temples`
+- `GET /api/temples/:id`
+- `GET /api/public/temples`
+- `GET /api/public/temples/:id`
+
+### Files Modified
+- `backend/controllers/templeController.js`
+- `backend/models/tenantAccessModel.js`
+- `backend/routes/public.js`
+- `backend/test-dynamic-temple-public.js`
+- `PROJECT_STATUS.md`
+
+### Public API Status
+- Public temple list: PASSED.
+- Public temple detail by ID: PASSED.
+- Public temple detail by slug: PASSED.
+- Public Aarti API remains dynamic and Phase 7 regression still passes.
+- Public payloads no longer expose owner trustee email to anonymous/devotee users.
+
+### Dynamic Temple Status
+- Seeded published temples render dynamically from DB.
+- Trustee-created published temples render dynamically from DB.
+- Authenticated devotee temple detail pages render without the previous error.
+- Trustee-owned temple APIs remain dynamic and scoped.
+- Private/draft/pending temples remain hidden from anonymous/devotee public reads.
+
+### Validation Results
+- `node test-dynamic-temple-public.js`: PASSED (19/19)
+- `node test-phase7-aarti.js`: PASSED (73/73)
+- `node verify-enterprise-workflow.js`: PASSED
+- `node test-rbac.js`: PASSED
+- `node test-auth-flow.js`: PASSED
+- `node test-phase6b1.js`: PASSED
+- `node test-phase6-content-governance.js`: PASSED
+- `admin-panel npm run lint`: PASSED (0 errors; 15 existing unrelated warnings remain)
+- `mobile npm run lint`: PASSED (0 errors; 14 existing unrelated warnings remain)
+- Backend/API local check: PASSED (`http://localhost:5000/api/temples`)
+- Admin local check: PASSED (`http://localhost:3000`)
+- Mobile/public local check: PASSED (`http://localhost:8081`)
+- Browser validation: PASSED for authenticated mobile web temple detail pages:
+  - `http://localhost:8081/temples/1` rendered Kedarnath details without the error.
+  - `http://localhost:8081/temples/99987` rendered trustee-created Dagdusheth Ganpati details without the error.
+
+### Remaining Limitations
+- Existing dev data contains duplicate/historical Aarti rows from prior validation runs; this does not block temple detail rendering but should be cleaned before production seed finalization.
+- Existing lint warnings remain in unrelated admin/mobile files.
+- Dev `.env` secrets and OTP terminal behavior still need production hardening before deployment.
+
+---
+
+## 2026-05-28 - Phase 7 Stabilization Fix (Aarti Publish Synchronization)
+
+### Status
+PASSED. Fixed the targeted Phase 7 publish synchronization issue where a trustee-approved Aarti could be published successfully but not become visible in the Live Schedule view for the approved temple context.
+
+### Root Cause
+- The admin Live Schedule refresh after trustee approval reloaded only the currently selected temple. If a trustee approved a draft from the review queue for a different temple than the active filter, the published row existed in `aarti_schedules` but the UI continued showing the wrong temple schedule.
+- The live read model did not explicitly require `published_status` to be published, so the public/live API contract was less strict than the Phase 7 governance model.
+- Operator draft reads still included `APPROVED` drafts, which conflicted with the intended post-approval My Drafts behavior.
+
+### Fix Applied
+- Trustee approval now switches the admin Aarti page to the approved draft's temple, reloads that temple's live schedule, and moves the user to the Live Schedule tab immediately after approval.
+- Live Aarti reads now return only active, non-deleted, published schedules, with compatibility for `PUBLISHED` and legacy `ACTIVE` published status values.
+- Operator My Drafts now excludes approved drafts while preserving editable/submitted/rejected/resubmitted lifecycle visibility.
+- Added a dedicated Phase 7 regression test that verifies an approved draft appears in Live Schedule immediately after approval, is returned by public Aarti APIs, has correct `temple_id`, has published status, and is removed from My Drafts.
+
+### Files Modified
+- `admin-panel/src/app/aarti/page.tsx`
+- `backend/models/aartiModel.js`
+- `backend/models/aartiGovernanceModel.js`
+- `backend/test-phase7-aarti.js`
+- `PROJECT_STATUS.md`
+
+### Validation Results
+- `node test-phase7-aarti.js`: PASSED (73/73 tests passed, 100% success)
+- `node verify-enterprise-workflow.js`: PASSED
+- `node test-rbac.js`: PASSED
+- `admin-panel npm run lint`: PASSED (0 errors; 15 existing unrelated warnings remain)
+
+---
+
+## 2026-05-28 - Phase 7 Governance Workflow Bug Fix (Aarti Resubmission Lifecycle)
+
+### Status
+PASSED. Fixed the governance workflow bug in the Aarti resubmission lifecycle. The validation logic now allows the `REJECTED -> RESUBMITTED` transition when an operator resubmits a rejected draft, creating proper audit trails, version history entries, and placing the new draft back in the trustee review queue.
+
+### Validation & Regression Results
+- Verified that operator edits on a `REJECTED` draft save correctly.
+- Verified that submitting a `REJECTED` draft via the `/submit` endpoint transitions the old draft to `RESUBMITTED` status and creates a new `SUBMITTED` draft.
+- Tested `RESUBMITTED -> REJECTED` transition successfully.
+- Tested `RESUBMITTED -> APPROVED` transition successfully.
+- Verified trustee review queue receives the resubmitted draft again.
+- Ran all three validation suites with 100% success.
+
+### Bugs Fixed
+- Resolved validation error in `AartiGovernanceService.submitDraft` which threw `"Only draft or withdrawn drafts can be submitted. Current status: REJECTED"` for rejected drafts. It now correctly routes the rejected draft to the resubmit workflow, creating a new draft linked via `resubmitted_from_draft_id` and setting the old draft status to `RESUBMITTED`.
+
+### Files Modified
+- `backend/services/aartiGovernanceService.js` (Redirected `REJECTED` drafts to `resubmitDraft` within `submitDraft`)
+- `backend/test-phase7-aarti.js` (Expanded automated test suite to verify resubmission transitions and review lifecycle)
+- `PROJECT_STATUS.md` (Updated project status)
+
+### Test Results
+- `node test-phase7-aarti.js`: PASSED (64/64 tests passed, 100% success)
+- `node test-rbac.js`: PASSED
+- `node verify-enterprise-workflow.js`: PASSED
+
+---
+
+## 2026-05-27 - Phase 7 Validation & Stability Re-Check
+
+### Status
+PASSED. Phase 7 Aarti Management is dynamic, workflow-driven, tenant-scoped, and stable across backend automated tests, admin production build, public API checks, and mobile/admin lint checks. Phase 8 has not been started.
+
+### Validation Results
+- Authentication, OTP-backed login APIs, RBAC middleware, trustee/operator isolation, workflow engine, content governance, and audit logging were revalidated.
+- Phase 7 Aarti lifecycle was revalidated end-to-end: draft creation, submit, withdraw, resubmit, trustee review, reject, approve/publish, version history, audit logs, public API reads, conflict validation, and RBAC denial checks.
+- Public Aarti API is dynamic: `/api/aarti/temple/:templeId` returns live `aarti_schedules` rows and `/api/public/temples/:templeId/aarti` remains public.
+- Mobile/public Aarti rendering is API-backed through `templeService.getAarti(templeId)`.
+- No static/mock Aarti source is used by Phase 7 Aarti management or temple detail rendering. Legacy `mobile/src/data/mockData.js` still contains old public preview Aarti fields, but current `HomeScreen` and `TempleDetailScreen` use API services.
+
+### Bugs Fixed
+- Fixed duplicate React key risk in `mobile/src/screens/TempleDetailScreen.js` for Aarti rows, event rows, and duplicate hero image URLs by replacing raw `id`/URL keys with stable composite keys.
+- Fixed duplicate React key risk in `admin-panel/src/app/aarti/page.tsx` for temples, live schedules, drafts, review queue rows, and version rows with stable composite keys.
+- Hardened `admin-panel/src/app/aarti/page.tsx` so Aarti API responses are normalized before rendering.
+- Made `backend/test-phase7-aarti.js` repeatable by selecting free Aarti time slots dynamically instead of using fixed times that conflict with prior validation data.
+
+### Files Modified
+- `admin-panel/src/app/aarti/page.tsx`
+- `mobile/src/screens/TempleDetailScreen.js`
+- `backend/test-phase7-aarti.js`
+- `PROJECT_STATUS.md`
+
+### Test Results
+- `node test-phase7-aarti.js`: PASSED (53/53)
+- `node test-rbac.js`: PASSED
+- `node test-auth-flow.js`: PASSED
+- `node test-phase5b.js`: PASSED
+- `node test-phase6a.js`: PASSED
+- `node test-phase6-content-governance.js`: PASSED
+- `node verify-enterprise-workflow.js`: PASSED
+- `node test-workflow.js`: PASSED
+- `node test-workflow-transitions.js`: PASSED
+- `admin-panel npm run lint`: PASSED (0 errors; 15 existing warnings remain)
+- `mobile npm run lint`: PASSED (0 errors; 14 existing warnings remain)
+- `admin-panel npm run build`: PASSED
+- `GET http://localhost:5000/api/aarti/temple/99988`: PASSED with dynamic published Aarti rows
+- `GET http://localhost:8081`: PASSED (200)
+- `GET http://localhost:3000/aarti`: PASSED (200 while admin dev server was running)
+
+### Remaining Issues
+- In-app browser console capture was blocked by the browser surface with `ERR_BLOCKED_BY_CLIENT` for local admin URLs, so no live browser console log could be captured from that tool. Source-level duplicate key causes were fixed, and lint/build/API validation passed.
+- Existing non-blocking frontend lint warnings remain in unrelated admin/mobile files.
+- Dev `.env` secrets and terminal email behavior still need production hardening before deployment.
+
+### Phase 7 Completion Status
+Phase 7 is production-stable at the application and API level for the validated scope. Phase 8 can safely begin after accepting the noted browser-console tooling limitation.
+
+### Next Recommended Phase
+Phase 8 - Event Management Completion.
+
+---
+
+## 2026-05-27 - Phase 7 Aarti Management Completion & Production Audit
+
+### Status
+COMPLETE. Fully dynamic, workflow-driven, multi-tenant Aarti Management is successfully verified and audited. All required Phase 7 backend services, MySQL database models, role-based boundaries, and Next/TypeScript compile-ready admin UI features are active with zero regressions.
+
+### Implemented Features
+- **Dynamic Aarti CRUD**: Fully database-backed schedule creation, editing, read, and deletion.
+- **Temple Ownership & Operator Isolation**: Strict multi-tenant context validation. Operators can only create/update schedules for assigned temples, and Trustees can only review/approve/reject within owned ecosystems.
+- **Draft & Versioning System**: Operator draft management (`DRAFT`, `SUBMITTED`, `WITHDRAWN`, `REJECTED`, `APPROVED`, `RESUBMITTED` states) and `aarti_versions` incrementing history log tracking old vs. new values.
+- **Schedule Conflict Validation**: Backend overlap detection that prevents duplicate/conflicting schedules for the same temple.
+- **Trustee Approval Engine**: Linked request creation with `AARTI_GOVERNANCE_UPDATE` type. Trustee approval automatically publishes and commits changes to the live `aarti_schedules` table.
+- **Admin Panel UI at `/aarti`**: Dynamic list/cards, search filters, role-based conditional dashboards, review details modal showing visual diff comparisons, version history rendering, and approval/rejection notes submission.
+- **Public Devotee Read Endpoints**: `/api/aarti/temple/:id` and `/api/public/temples/:id/aarti` are public and ready for devotee mobile screens.
+
+### Database Changes
+- Table `aarti_schedules` successfully migrated with columns: `schedule_type`, `recurrence_pattern`, `valid_from`, `valid_until`, `published_status`, `published_by`, `published_at`.
+- Tables `aarti_drafts` and `aarti_versions` fully created and mapped.
+- Extended `approval_requests.request_type` with `AARTI_GOVERNANCE_UPDATE`.
+
+### Test Results
+- `node test-phase7-aarti.js`: ✅ PASSED (53/53 tests passed, 100% success)
+- `node test-rbac.js`: ✅ PASSED (10/10 tests passed)
+- `node test-auth-flow.js`: ✅ PASSED (6/6 tests passed)
+- `node test-phase5b.js`: ✅ PASSED
+- `node test-phase6-content-governance.js`: ✅ PASSED
+- `node verify-enterprise-workflow.js`: ✅ PASSED
+- `node verify-db-integrity.js`: ✅ PASSED
+- `node verify-full-workflow.js`: ✅ PASSED
+- `admin-panel npm run build`: ✅ PASSED (Compiled Next.js/Turbopack & TypeScript with 0 errors)
+- `mobile npm run lint`: ✅ PASSED (0 errors, 15 non-blocking warnings)
+
+### Risks
+- Minor styling/layout warnings on low-resolution mobile web screens (tracked as non-blocking design polish).
+- Secrets remain in dev-mode `.env` file; must be relocated to environment variables/secrets manager before production.
+
+### Next Recommended Phase
+**Phase 8 — Event Management Completion** (Extending governance approval workflows to Badrinath/Kedarnath temple events).
 
 ---
 

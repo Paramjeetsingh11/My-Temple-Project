@@ -160,9 +160,13 @@ export default function ApprovalsPage() {
         const currentDescription = currentContent.description || '';
         const description = prompt('Update the request details before resubmitting:', currentDescription);
         if (!description) return;
-        await api.resubmitWorkflowRequest(id, request?.request_type === 'TEMPLE_CONTENT_UPDATE'
-          ? { ...currentContent, description }
-          : { ...currentPayload, description });
+        if (request?.request_type === 'TEMPLE_CONTENT_UPDATE') {
+          await api.resubmitTempleContentDraft(request.payload_json.draft_id, { ...currentContent, description });
+        } else if (request?.request_type === 'AARTI_GOVERNANCE_UPDATE') {
+          await api.resubmitAartiDraft(request.payload_json.draft_id, { ...currentContent, description });
+        } else {
+          await api.resubmitWorkflowRequest(id, { ...currentPayload, description });
+        }
       }
       toast.success(action === 'verify' ? 'Published by trustee' : `${action.charAt(0).toUpperCase() + action.slice(1)} successful`);
       loadData(false);
@@ -299,6 +303,7 @@ export default function ApprovalsPage() {
         >
           <option value="ALL">All Types</option>
           <option value="TEMPLE_CONTENT_UPDATE">Temple Content</option>
+          <option value="AARTI_GOVERNANCE_UPDATE">Aarti Governance</option>
           <option value="AARTI_UPDATE">Aarti Update</option>
           <option value="EVENT_UPDATE">Event Update</option>
         </select>

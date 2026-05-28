@@ -38,19 +38,26 @@ const normalizeTempleStatus = (status) => {
   return map[String(status || '').toLowerCase()] || status || 'DRAFT';
 };
 
+const isPublishedPublicTemple = (temple) =>
+  normalizeTempleStatus(temple?.status) === 'ACTIVE' && temple?.visibility === 'public';
+
+const isStaffRole = (role) => ['SUPER_ADMIN', 'ADMIN', 'TRUSTEE', 'OPERATOR'].includes(normalizeRole(role));
+
 const toDbStatus = (status) => {
   if (status === 'DRAFT') return 'draft';
   if (status === 'ARCHIVED') return 'archived';
   return status;
 };
 
-const getTemple = async (id) => {
+const getTemple = async (identifier) => {
+  const isNumericId = /^\d+$/.test(String(identifier || ''));
   const [rows] = await db.query(
     `SELECT t.*, u.name AS owner_trustee_name, u.email AS owner_trustee_email
      FROM temples t
      LEFT JOIN users u ON u.id = t.owner_trustee_id
-     WHERE t.id = ?`,
-    [id]
+     WHERE ${isNumericId ? 't.id = ?' : 't.slug = ?'}
+     LIMIT 1`,
+    [identifier]
   );
   return rows[0] || null;
 };
@@ -85,11 +92,45 @@ const getOptionalUser = (req) => {
   }
 };
 
+const toPublicTemple = (temple) => ({
+  id: temple.id,
+  name: temple.name,
+  slug: temple.slug,
+  location: temple.location,
+  district: temple.district,
+  state: temple.state,
+  country: temple.country,
+  description: temple.description,
+  history: temple.history,
+  image: temple.image,
+  latitude: temple.latitude,
+  longitude: temple.longitude,
+  rating: temple.rating,
+  visitors: temple.visitors,
+  timings: temple.timings,
+  facilities: temple.facilities,
+  rules: temple.rules,
+  contact_information: temple.contact_information,
+  announcements: temple.announcements,
+  images_metadata: temple.images_metadata,
+  tag: temple.tag,
+  status: temple.status,
+  visibility: temple.visibility,
+  published_at: temple.published_at,
+  lifecycle_status: normalizeTempleStatus(temple.status)
+});
+
+const toTenantTemple = (temple) => ({
+  ...temple,
+  lifecycle_status: normalizeTempleStatus(temple.status)
+});
+
 exports.getAllTemples = async (req, res, next) => {
   try {
     const { q } = req.query;
     const currentUser = getOptionalUser(req) || {};
     const { role, id: userId } = currentUser;
+    const publicView = !isStaffRole(role);
     
     let query = `SELECT t.*, u.name AS owner_trustee_name, u.email AS owner_trustee_email
                  FROM temples t
@@ -105,13 +146,13 @@ exports.getAllTemples = async (req, res, next) => {
 
     const userRole = normalizeRole(role);
     if (userRole === 'TRUSTEE') {
-      conditions.push('(t.owner_trustee_id = ? OR t.id IN (SELECT temple_id FROM trustee_temples WHERE trustee_id = ? AND ownership_status IN ("active", "ACTIVE")))');
+      conditions.push('(t.owner_trustee_id = ? OR EXISTS (SELECT 1 FROM trustee_temples tt WHERE tt.temple_id = t.id AND tt.trustee_id = ? AND tt.ownership_status IN ("active", "ACTIVE")))');
       params.push(userId);
       params.push(userId);
     } else if (userRole === 'OPERATOR') {
       conditions.push('t.id IN (SELECT temple_id FROM operator_assignments WHERE operator_id = ? AND status = "active")');
       params.push(userId);
-    } else if (userRole !== 'SUPER_ADMIN' && userRole !== 'ADMIN') {
+    } else if (publicView) {
       conditions.push('t.status IN ("published", "ACTIVE") AND t.visibility = "public"');
     }
 
@@ -125,7 +166,7 @@ exports.getAllTemples = async (req, res, next) => {
     res.json({
       success: true,
       message: "Temples retrieved successfully",
-      data: temples.map((temple) => ({ ...temple, lifecycle_status: normalizeTempleStatus(temple.status) }))
+      data: temples.map((temple) => publicView ? toPublicTemple(temple) : toTenantTemple(temple))
     });
   } catch (err) {
     res.status(500).json({
@@ -146,17 +187,19 @@ exports.getTempleById = async (req, res, next) => {
       });
     }
     const currentUser = getOptionalUser(req);
-    if (currentUser) {
+    const publicView = !isStaffRole(currentUser?.role);
+
+    if (currentUser && !publicView) {
       req.user = currentUser;
-      const allowed = await requireTempleAccess(req, res, req.params.id, 'view');
+      const allowed = await requireTempleAccess(req, res, temple.id, 'view');
       if (!allowed) return;
-    } else if (!(normalizeTempleStatus(temple.status) === 'ACTIVE' && temple.visibility === 'public') && temple.status !== 'published') {
+    } else if (!isPublishedPublicTemple(temple)) {
       return res.status(403).json({ success: false, message: 'Temple is not publicly available' });
     }
     res.json({
       success: true,
       message: "Temple details retrieved",
-      data: { ...temple, lifecycle_status: normalizeTempleStatus(temple.status) }
+      data: publicView ? toPublicTemple(temple) : toTenantTemple(temple)
     });
   } catch (err) {
     res.status(500).json({

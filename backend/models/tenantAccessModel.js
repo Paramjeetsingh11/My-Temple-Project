@@ -3,7 +3,12 @@ const { db } = require('../config/db');
 class TenantAccessModel {
   static async getTrusteeTemples(trusteeId) {
     const [rows] = await db.query(
-      `SELECT t.*, u.name AS owner_trustee_name, u.email AS owner_trustee_email
+      `SELECT DISTINCT t.id, t.name, t.slug, t.location, t.district, t.state, t.country,
+              t.description, t.image, t.latitude, t.longitude, t.rating, t.visitors,
+              t.timings, t.tag, t.created_by, t.trustee_id, t.owner_trustee_id,
+              t.ownership_status, t.status, t.visibility, t.created_at,
+              t.published_by, t.published_at, t.last_reviewed_at,
+              u.name AS owner_trustee_name, u.email AS owner_trustee_email
        FROM temples t
        LEFT JOIN trustee_temples tt ON tt.temple_id = t.id
        LEFT JOIN users u ON u.id = t.owner_trustee_id
@@ -46,7 +51,7 @@ class TenantAccessModel {
     if (role === 'OPERATOR') return this.isOperatorAssigned(user.id, templeId);
     const [rows] = await db.query(
       `SELECT id FROM temples
-       WHERE id = ? AND (status IN ('published', 'ACTIVE') OR visibility = 'public')
+       WHERE id = ? AND status IN ('published', 'ACTIVE') AND visibility = 'public'
        LIMIT 1`,
       [templeId]
     );
