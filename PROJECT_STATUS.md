@@ -1,7 +1,55 @@
 # Tirtha Kshetra Digital Platform - Project Status
 
 ## Current Development Phase
-Phase 7 - Aarti Management Completion (VALIDATED; Phase 8 is the recommended next phase)
+Phase 8 - Event Management and Published Content Validation (VALIDATED; Phase 9 not started)
+
+---
+
+## 2026-05-29 - Phase 8 Validation Audit (Published Content & Event Publish Verification)
+
+### Status
+PASSED after fixes. Published Content was partial before this audit: the sidebar label existed, but it routed to `/approvals?status=PUBLISHED`, which reused the Workflow Management screen and could still expose pending review rows and approval actions. A dedicated Published Content frontend page and API now exist, and Phase 8 event publication is verified through live event records, public APIs, and the published-content aggregate.
+
+### Audit Findings
+- Dedicated Published Content frontend page: NOT IMPLEMENTED before this audit; now implemented at `/published-content`.
+- Sidebar routing: FIXED. Trustee Published Content now routes to `/published-content` instead of `/approvals?status=PUBLISHED`.
+- Published Content APIs: NOT IMPLEMENTED before this audit; now implemented as `GET /api/published-content`.
+- Published Content module classification before fix: PARTIAL. Navigation existed, but the module surface and aggregate API did not.
+- Published Content module classification after fix: COMPLETE for Phase 8 validation scope. It aggregates published workflow submissions, temple content versions, Aarti versions, and event versions, and does not expose review actions.
+- Event publish workflow: VERIFIED. Trustee approval creates/updates a live `events` row, writes `event_versions`, marks `event_drafts` as `APPROVED`, marks workflow/content-submission state as `PUBLISHED`, and public event APIs return only published/live event records.
+- `published_status`: VERIFIED. Approved live event rows are set to `PUBLISHED`; public/live queries filter to published/active records and exclude deleted/archived records.
+- Published Events query filters: VERIFIED through `GET /api/events/:templeId` and `GET /api/public/temples/:templeId/events`.
+- Public event APIs: VERIFIED. Approved events are returned from both `/api/events/:templeId` and `/api/public/temples/:templeId/events`.
+
+### Maha Shivratri Celebration Database Verification
+- `event_drafts`: FOUND `Maha Shivratri Celebration` as draft `id=6`, `temple_id=1`, `event_id=NULL`, `status=REJECTED`, `request_id=362`.
+- `approval_requests`: matching request `id=362` is `REJECTED`.
+- `events`: NO matching live event row found.
+- `event_versions`: NO matching version row found.
+- Conclusion: the named event was not published in the current database state. It was rejected with reason `Need more event details`, so it correctly does not appear in Published Events or Published Content.
+
+### Files Modified
+- `backend/models/publishedContentModel.js`
+- `backend/controllers/publishedContentController.js`
+- `backend/routes/publishedContent.js`
+- `backend/index.js`
+- `backend/test-phase8-events.js`
+- `admin-panel/src/app/published-content/page.tsx`
+- `admin-panel/src/components/layout/Sidebar.tsx`
+- `admin-panel/src/lib/api.js`
+- `PROJECT_STATUS.md`
+
+### Validation Results
+- `node migrate_phase8_event_management.js`: PASSED; migration already applied and idempotent.
+- `node test-phase8-events.js`: PASSED against updated backend on `http://localhost:5050/api`.
+- Published Content API regression: PASSED; approved event version appeared in `GET /api/published-content`.
+- Public event API regression: PASSED; approved event appeared in `/api/events/:templeId` and `/api/public/temples/:templeId/events`.
+- `admin-panel npm run lint`: PASSED with 11 existing unrelated warnings, 0 errors.
+- Backend syntax checks for new Published Content files: PASSED.
+- `admin-panel npm run build`: BLOCKED by local filesystem/process state, `EPERM: operation not permitted, open admin-panel/.next/trace`. This appears to be a local Next trace file lock from an existing process; source lint and Phase 8 API tests passed.
+
+### Phase Boundary
+No Phase 9 work was implemented.
 
 ---
 
@@ -1598,3 +1646,73 @@ However, no `[DEV OTP]` line was appearing in the backend terminal. The OTP gene
 
 ### Next Phase Recommendation
 Phase 6A is functionally validated and ready to proceed to Phase 6B planning, with the condition that production hardening must include secret rotation, lint cleanup, frontend warning cleanup, and fuller browser E2E coverage.
+
+---
+
+## 2026-05-28 - Phase 8 Event Management Completion
+
+### Continuation Audit
+- Existing Phase 8 files found before continuation: `backend/migrate_phase8_event_management.js`, `backend/models/eventModel.js`, `backend/models/eventGovernanceModel.js`, `backend/services/eventGovernanceService.js`.
+- Already implemented service methods included draft create/edit/submit/withdraw/resubmit, trustee approve/reject, diff comparison, version history, and platform audit logging.
+- Incomplete/missing pieces were the HTTP controller, governance routes, public namespace event API, admin event governance UI, Phase 8 test suite, and workflow audit enum support for `EVENT_*` actions.
+- Existing `admin-panel/src/app/events/page.tsx` was UI-only for governance and still used legacy direct event creation.
+- Mobile/public rendering already consumed `/events/:templeId`; backend filtering was tightened so only published/live events are returned.
+
+### Files Modified
+- `backend/migrate_phase8_event_management.js`
+- `backend/models/eventModel.js`
+- `backend/models/eventGovernanceModel.js`
+- `backend/services/eventGovernanceService.js`
+- `backend/controllers/eventGovernanceController.js`
+- `backend/routes/events.js`
+- `backend/routes/public.js`
+- `backend/test-phase8-events.js`
+- `admin-panel/src/lib/api.js`
+- `admin-panel/src/app/events/page.tsx`
+
+### APIs Added
+- Public/live:
+  - `GET /api/events/:templeId`
+  - `GET /api/events/temple/:templeId`
+  - `GET /api/public/temples/:templeId/events`
+- Operator:
+  - `POST /api/events`
+  - `PUT /api/events/:id`
+  - `GET /api/events/drafts/my`
+  - `GET /api/events/drafts/:id`
+  - `POST /api/events/:id/submit`
+  - `PATCH /api/events/:id/withdraw`
+  - `POST /api/events/:id/resubmit`
+- Trustee / Super Admin:
+  - `GET /api/events/review/queue`
+  - `GET /api/events/drafts/:id/compare`
+  - `POST /api/events/:id/approve`
+  - `POST /api/events/:id/reject`
+  - `GET /api/events/:id/history`
+  - `GET /api/events/:id/versions`
+  - `GET /api/events/:id/comments`
+  - `GET /api/events`
+
+### Validation Results
+- `node migrate_phase8_event_management.js` - PASSED; Phase 8 columns/tables created and workflow audit enum extended.
+- `node test-phase8-events.js` - PASSED.
+- `node test-phase7-aarti.js` - PASSED, 73/73.
+- `node test-phase6-content-governance.js` - PASSED.
+- `node verify-enterprise-workflow.js` - PASSED.
+- `node test-rbac.js` - PASSED.
+- `admin-panel npm run lint` - PASSED with 11 existing warnings, 0 errors.
+- `admin-panel npm run build` - PASSED.
+- `mobile npm run lint` - PASSED with 14 existing warnings, 0 errors.
+- Backend API was already running at `http://localhost:5000`.
+- Admin panel `/events` returned HTTP 200 and browser-rendered without runtime/build error.
+- Expo public/mobile web returned HTTP 200 at `http://localhost:8081` after disabling Expo network doctor for local validation. The in-app browser plugin blocked the Expo URL with `ERR_BLOCKED_BY_CLIENT`, so UI browser validation for Expo was limited to HTTP/lint-level checks.
+
+### Current Status
+- Event governance is functional end to end for operator draft lifecycle, trustee review, approve/reject, resubmit, withdraw, audit logging, version history, diff comparison, tenant isolation, and published-only public rendering.
+- Admin Event Management now exposes draft, review queue, publish state, version history, and diff comparison controls.
+- Mobile/public devotee event rendering continues to use dynamic backend data and now receives only approved/published events.
+
+### Remaining Issues
+- Existing admin/mobile lint warnings remain outside Phase 8 scope.
+- Expo browser smoke validation was blocked by the browser plugin, although the local Expo web server returned HTTP 200.
+- No Phase 9 work has been started.

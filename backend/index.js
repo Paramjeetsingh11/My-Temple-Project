@@ -23,6 +23,7 @@ const superAdminRoutes = require('./routes/superAdmin');
 const workflowRoutes = require('./routes/workflow');
 const templeContentGovernanceRoutes = require('./routes/templeContentGovernance');
 const publicRoutes = require('./routes/public');
+const publishedContentRoutes = require('./routes/publishedContent');
 const { verifyEmailService } = require('./utils/emailService');
 
 
@@ -119,6 +120,7 @@ app.use('/api/operator', operatorRoutes);
 app.use('/api/super-admin', superAdminRoutes);
 app.use('/api/workflow', workflowRoutes);
 app.use('/api/temple-content', templeContentGovernanceRoutes);
+app.use('/api/published-content', publishedContentRoutes);
 app.use('/api/public', publicRoutes);
 
 app.get('/', (req, res) => res.send('Tirtha Kshetra API Running'));

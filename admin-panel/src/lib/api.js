@@ -254,6 +254,41 @@ export const api = {
     body: JSON.stringify(data)
   }),
 
+  updateEvent: (id, data) => fetchWithAuth(`/events/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  }),
+
+  submitEventDraft: (id) => fetchWithAuth(`/events/${id}/submit`, {
+    method: 'POST'
+  }),
+
+  withdrawEventDraft: (id) => fetchWithAuth(`/events/${id}/withdraw`, {
+    method: 'PATCH'
+  }),
+
+  resubmitEventDraft: (id, data) => fetchWithAuth(`/events/${id}/resubmit`, {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+
+  approveEventDraft: (id, notes) => fetchWithAuth(`/events/${id}/approve`, {
+    method: 'POST',
+    body: JSON.stringify({ notes })
+  }),
+
+  rejectEventDraft: (id, reason) => fetchWithAuth(`/events/${id}/reject`, {
+    method: 'POST',
+    body: JSON.stringify({ reason })
+  }),
+
+  getMyEventDrafts: () => fetchWithAuth('/events/drafts/my'),
+  getEventReviewQueue: () => fetchWithAuth('/events/review/queue'),
+  compareEventDraft: (id) => fetchWithAuth(`/events/drafts/${id}/compare`),
+  getEventHistory: (id) => fetchWithAuth(`/events/${id}/history`),
+  getEventVersions: (id) => fetchWithAuth(`/events/${id}/versions`),
+  getPublishedContent: () => fetchWithAuth('/published-content'),
+
   uploadTempleMedia: (id, file) => {
     const formData = new FormData();
     formData.append('image', file);

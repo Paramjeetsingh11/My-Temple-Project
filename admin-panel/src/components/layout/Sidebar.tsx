@@ -35,7 +35,7 @@ const navItems = [
   { name: 'My Temples', href: '/temples', icon: Building2, roles: ['trustee'] },
   { name: 'Operators', href: '/operators', icon: Users, roles: ['trustee'] },
   { name: 'Pending Approvals', href: '/approvals', icon: CheckSquare, roles: ['trustee'] },
-  { name: 'Published Content', href: '/approvals?status=PUBLISHED', icon: FileClock, roles: ['trustee'] },
+  { name: 'Published Content', href: '/published-content', icon: FileClock, roles: ['trustee'] },
   { name: 'Aarti', href: '/aarti', icon: Clock, roles: ['trustee'] },
   { name: 'Events', href: '/events', icon: Zap, roles: ['trustee'] },
   { name: 'Donations', href: '/donations', icon: Heart, roles: ['trustee'] },
@@ -75,7 +75,7 @@ export function Sidebar() {
           <div className="px-4 py-3 text-sm text-gray-400">Loading navigation...</div>
         )}
         {filteredItems.map((item) => {
-          const isActive = pathname === item.href;
+          const isActive = pathname === item.href || (item.href.includes('?') && item.href.startsWith(pathname));
           return (
             <Link
               key={item.name}
