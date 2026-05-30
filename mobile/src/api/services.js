@@ -19,6 +19,10 @@ export const templeService = {
     const response = await apiClient.get(`/events/${templeId}`);
     return response.data;
   },
+  getGallery: async (templeId) => {
+    const response = await apiClient.get(`/public/temples/${templeId}/gallery`);
+    return response.data;
+  },
   getRooms: async (templeId) => {
     const response = await apiClient.get(`/temples/${templeId}/rooms`);
     return response.data;

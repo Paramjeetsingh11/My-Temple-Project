@@ -22,6 +22,27 @@ const buildStableKey = (prefix, item, index, fields = []) => {
   return `${prefix}-${parts.join('-') || 'item'}-${index}`;
 };
 
+const parseMaybeJson = (value, fallback) => {
+  if (value === null || value === undefined || value === '') return fallback;
+  if (typeof value === 'object') return value;
+  try {
+    return JSON.parse(value);
+  } catch (_e) {
+    return value;
+  }
+};
+
+const toTextList = (value) => {
+  const parsed = parseMaybeJson(value, []);
+  if (Array.isArray(parsed)) {
+    return parsed.map((item) => typeof item === 'object' ? (item.caption || item.name || item.alt || JSON.stringify(item)) : String(item)).filter(Boolean);
+  }
+  if (parsed && typeof parsed === 'object') {
+    return Object.entries(parsed).map(([key, item]) => `${key}: ${item}`);
+  }
+  return parsed ? [String(parsed)] : [];
+};
+
 const TempleDetailScreen = ({ route, navigation }) => {
   const { id, templeId, temple: initialTemple } = route.params || {};
   const effectiveTempleId = id || templeId || initialTemple?.id;
@@ -32,6 +53,7 @@ const TempleDetailScreen = ({ route, navigation }) => {
   const [liked, setLiked] = useState(false);
   const [aartiList, setAartiList] = useState([]);
   const [eventList, setEventList] = useState([]);
+  const [galleryList, setGalleryList] = useState([]);
   const [temple, setTemple] = useState(initialTemple || null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -62,10 +84,11 @@ const TempleDetailScreen = ({ route, navigation }) => {
         setLoading(true);
         setError(null);
 
-        const [templeData, aartiResponse, eventResponse, favorites] = await Promise.all([
+        const [templeData, aartiResponse, eventResponse, galleryResponse, favorites] = await Promise.all([
           templeService.getTempleDetails(effectiveTempleId),
           templeService.getAarti(effectiveTempleId),
           templeService.getEvents(effectiveTempleId),
+          templeService.getGallery(effectiveTempleId),
           favoriteService.getFavorites()
         ]);
 
@@ -92,6 +115,11 @@ const TempleDetailScreen = ({ route, navigation }) => {
           ? eventResponse
           : eventResponse?.data || eventResponse?.events || [];
         setEventList(safeEventData);
+
+        const safeGalleryData = Array.isArray(galleryResponse)
+          ? galleryResponse
+          : galleryResponse?.data || galleryResponse?.media || [];
+        setGalleryList(safeGalleryData);
 
         setLiked(Array.isArray(favorites) && favorites.some(f => f.temple_id === Number(effectiveTempleId)));
       } catch (err) {
@@ -157,6 +185,13 @@ const TempleDetailScreen = ({ route, navigation }) => {
       <View className="flex-1 h-px bg-gray-100" />
     </View>
   );
+
+  const historyText = temple.history || '';
+  const facilities = toTextList(temple.facilities);
+  const rules = toTextList(temple.rules);
+  const announcements = toTextList(temple.announcements);
+  const contacts = toTextList(temple.contact_information);
+  const imageMetadata = toTextList(temple.images_metadata);
 
   // Task 5: Add Enterprise Error State UI
   if (error) {
@@ -369,6 +404,64 @@ const TempleDetailScreen = ({ route, navigation }) => {
             </Text>
             <Text className="text-gray-500 text-base leading-7">{temple.description}</Text>
 
+            {historyText ? (
+              <>
+                <Divider />
+                <Text className="text-2xl font-bold text-dark mb-3" style={{ letterSpacing: -0.4 }}>
+                  Sacred History
+                </Text>
+                <Text className="text-gray-500 text-base leading-7">{historyText}</Text>
+              </>
+            ) : null}
+
+            {(announcements.length > 0 || facilities.length > 0 || rules.length > 0 || contacts.length > 0 || imageMetadata.length > 0) && (
+              <>
+                <Divider />
+                {announcements.length > 0 && (
+                  <View className="bg-amber-50 p-5 rounded-3xl border border-amber-100 mb-4">
+                    <Text className="text-lg font-bold text-dark mb-3">Announcements</Text>
+                    {announcements.map((item, index) => (
+                      <Text key={`announcement-${index}-${item}`} className="text-gray-600 mb-2">- {item}</Text>
+                    ))}
+                  </View>
+                )}
+                <View>
+                  {facilities.length > 0 && (
+                    <View className="bg-gray-50 p-5 rounded-3xl border border-gray-100 mb-4">
+                      <Text className="text-lg font-bold text-dark mb-3">Facilities</Text>
+                      {facilities.map((item, index) => (
+                        <Text key={`facility-${index}-${item}`} className="text-gray-600 mb-2">- {item}</Text>
+                      ))}
+                    </View>
+                  )}
+                  {rules.length > 0 && (
+                    <View className="bg-gray-50 p-5 rounded-3xl border border-gray-100 mb-4">
+                      <Text className="text-lg font-bold text-dark mb-3">Visitor Guidelines</Text>
+                      {rules.map((item, index) => (
+                        <Text key={`rule-${index}-${item}`} className="text-gray-600 mb-2">- {item}</Text>
+                      ))}
+                    </View>
+                  )}
+                  {contacts.length > 0 && (
+                    <View className="bg-gray-50 p-5 rounded-3xl border border-gray-100 mb-4">
+                      <Text className="text-lg font-bold text-dark mb-3">Contact Information</Text>
+                      {contacts.map((item, index) => (
+                        <Text key={`contact-${index}-${item}`} className="text-gray-600 mb-2">{item}</Text>
+                      ))}
+                    </View>
+                  )}
+                  {imageMetadata.length > 0 && (
+                    <View className="bg-gray-50 p-5 rounded-3xl border border-gray-100">
+                      <Text className="text-lg font-bold text-dark mb-3">Gallery Notes</Text>
+                      {imageMetadata.map((item, index) => (
+                        <Text key={`image-note-${index}-${item}`} className="text-gray-600 mb-2">- {item}</Text>
+                      ))}
+                    </View>
+                  )}
+                </View>
+              </>
+            )}
+
             <Divider />
 
             {/* Aarti Schedule */}
@@ -411,6 +504,35 @@ const TempleDetailScreen = ({ route, navigation }) => {
                 <Text className="text-gray-500 text-center py-4">No aarti rituals scheduled today.</Text>
               )}
             </View>
+
+            <Divider />
+
+            {/* Published Gallery */}
+            <Text className="text-2xl font-bold text-dark mb-4" style={{ letterSpacing: -0.4 }}>
+              Temple Gallery
+            </Text>
+            {loading ? (
+              <ActivityIndicator color={COLORS.primary} />
+            ) : Array.isArray(galleryList) && galleryList.length > 0 ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-1">
+                {galleryList
+                  .filter((item) => String(item.media_type || item.asset_type || '').toUpperCase() !== 'TEMPLE_DOCUMENT')
+                  .map((item, index) => (
+                    <View key={buildStableKey('gallery', item, index, ['temple_id', 'title', 'file_url'])} className="w-64 mr-4">
+                      <ExpoImage
+                        source={{ uri: item.file_url || item.url }}
+                        style={{ width: 256, height: 170, borderRadius: 24 }}
+                        contentFit="cover"
+                        transition={300}
+                      />
+                      <Text className="text-dark font-bold mt-3" numberOfLines={1}>{item.title || item.media_type || 'Temple media'}</Text>
+                      {item.description ? <Text className="text-gray-500 text-xs mt-1" numberOfLines={2}>{item.description}</Text> : null}
+                    </View>
+                  ))}
+              </ScrollView>
+            ) : (
+              <Text className="text-gray-500 text-center py-4">No published gallery photos yet.</Text>
+            )}
 
             <Divider />
 

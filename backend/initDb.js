@@ -11,7 +11,7 @@ async function init() {
 
     console.log('Cleaning existing tables...');
     await db.query('SET FOREIGN_KEY_CHECKS = 0');
-    await db.query('DROP TABLE IF EXISTS approval_actions, published_content_versions, content_submissions, media_assets, content_sections, operator_assignments, operator_profiles, trustee_temples, trustee_profiles, audit_logs, trustee_applications, favorites, notifications, approvals, donations, bookings, rooms, events, aarti_schedules, aarti_schedule, temples, users, otps');
+    await db.query('DROP TABLE IF EXISTS approval_actions, published_content_versions, content_submissions, media_assets, content_sections, operator_assignments, operator_profiles, trustee_temples, trustee_profiles, audit_logs, trustee_applications, favorites, notification_preferences, notifications, approvals, donations, bookings, rooms, events, aarti_schedules, aarti_schedule, temples, users, otps');
     await db.query('SET FOREIGN_KEY_CHECKS = 1');
 
     console.log('Creating tables...');
@@ -238,10 +238,26 @@ async function init() {
     await db.query(`
       CREATE TABLE IF NOT EXISTS notifications (
         id INT AUTO_INCREMENT PRIMARY KEY,
-        user_id INT,
+        user_id INT NOT NULL,
+        title VARCHAR(255) NOT NULL,
         message TEXT NOT NULL,
-        type VARCHAR(50),
+        notification_type VARCHAR(100) NOT NULL,
+        related_entity_type VARCHAR(100),
+        related_entity_id INT,
         is_read BOOLEAN DEFAULT FALSE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_notifications_user_read_created (user_id, is_read, created_at),
+        INDEX idx_notifications_type (notification_type),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `);
+
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS notification_preferences (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL UNIQUE,
+        email_enabled BOOLEAN DEFAULT TRUE,
+        in_app_enabled BOOLEAN DEFAULT TRUE,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       )

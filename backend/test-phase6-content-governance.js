@@ -145,6 +145,13 @@ async function run() {
       throw new Error('Trustee review queue did not include submitted content draft');
     }
 
+    const adminQueue = await axios.get(`${API_URL}/temple-content/review-queue`, {
+      headers: headersFor(users.admin)
+    });
+    if (!adminQueue.data.data.some((item) => Number(item.id) === Number(draft.id))) {
+      throw new Error('Super Admin review queue did not include submitted content draft');
+    }
+
     const comparison = await axios.get(`${API_URL}/temple-content/drafts/${draft.id}/compare`, {
       headers: headersFor(users.trusteeA)
     });
@@ -152,6 +159,17 @@ async function run() {
       throw new Error('Content comparison did not include description diff');
     }
     console.log('PASS: trustee can review and compare content changes');
+
+    await axios.post(`${API_URL}/temple-content/drafts/${draft.id}/comments`, {
+      comment: 'Please verify the new public timings before approval.'
+    }, { headers: headersFor(users.trusteeA) });
+    const draftWorkflowHistory = await axios.get(`${API_URL}/temple-content/drafts/${draft.id}/workflow-history`, {
+      headers: headersFor(users.operatorA)
+    });
+    if (!draftWorkflowHistory.data.data.comments.some((entry) => entry.comment.includes('public timings'))) {
+      throw new Error('Temple content workflow comment was not available by draft');
+    }
+    console.log('PASS: temple content draft workflow comments work');
 
     await expectHttpFailure('Cross-tenant trustee compare denied', () =>
       axios.get(`${API_URL}/temple-content/drafts/${draft.id}/compare`, {
@@ -186,6 +204,28 @@ async function run() {
     }
     console.log('PASS: trustee approve publishes content and stores versions');
 
+    const publicTemple = await axios.get(`${API_URL}/public/temples/99451`);
+    const publicData = publicTemple.data.data;
+    if (
+      publicData.description !== 'New governed description' ||
+      publicData.history !== 'New governed history' ||
+      publicData.timings !== '05:00 AM - 10:00 PM' ||
+      !publicData.facilities ||
+      !publicData.contact_information ||
+      !publicData.announcements ||
+      !publicData.images_metadata
+    ) {
+      throw new Error('Public temple API did not expose approved governed content fields');
+    }
+
+    const devoteeTemple = await axios.get(`${API_URL}/temples/99451`, {
+      headers: headersFor(users.devotee)
+    });
+    if (devoteeTemple.data.data.rules !== 'Updated draft rules') {
+      throw new Error('Devotee temple API did not expose approved governed content fields');
+    }
+    console.log('PASS: approved governed content is visible to public/devotee APIs');
+
     const [approvedAuditRows] = await db.query(
       'SELECT action FROM workflow_audit_logs WHERE request_id = ?',
       [requestId]
@@ -203,7 +243,25 @@ async function run() {
     }, { headers: headersFor(users.trusteeA) });
     console.log('PASS: trustee can reject content draft');
 
-    const resubmitResponse = await axios.post(`${API_URL}/temple-content/drafts/${rejectDraft.id}/resubmit`, {
+    await axios.put(`${API_URL}/temple-content/drafts/${rejectDraft.id}`, {
+      content: { description: 'Edited rejected description with citation' }
+    }, { headers: headersFor(users.operatorA) });
+    const submitRejectedResponse = await axios.post(`${API_URL}/temple-content/drafts/${rejectDraft.id}/submit`, {}, {
+      headers: headersFor(users.operatorA)
+    });
+    if (!submitRejectedResponse.data.data.requestId || !submitRejectedResponse.data.data.newDraftId) {
+      throw new Error('Submitting an edited rejected draft did not resubmit through a new draft/request');
+    }
+    console.log('PASS: edited rejected drafts can be submitted back into review');
+
+    const rejectedForExplicitResubmit = await createDraft({ description: 'Reject for explicit resubmit' });
+    await axios.post(`${API_URL}/temple-content/drafts/${rejectedForExplicitResubmit.id}/submit`, {}, {
+      headers: headersFor(users.operatorA)
+    });
+    await axios.put(`${API_URL}/temple-content/drafts/${rejectedForExplicitResubmit.id}/reject`, {
+      reason: 'Needs explicit resubmit'
+    }, { headers: headersFor(users.trusteeA) });
+    const resubmitResponse = await axios.post(`${API_URL}/temple-content/drafts/${rejectedForExplicitResubmit.id}/resubmit`, {
       content: { description: 'Resubmitted description with citation' }
     }, { headers: headersFor(users.operatorA) });
     if (!resubmitResponse.data.data.newDraftId) throw new Error('Resubmit did not create a new draft');

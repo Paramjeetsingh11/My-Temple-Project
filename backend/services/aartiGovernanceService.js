@@ -3,6 +3,7 @@ const AartiGovernanceModel = require('../models/aartiGovernanceModel');
 const AartiModel = require('../models/aartiModel');
 const TenantAccessModel = require('../models/tenantAccessModel');
 const AuditService = require('./auditService');
+const NotificationService = require('./notificationService');
 const { db } = require('../config/db');
 const { STATUS, isValidTransition } = require('../utils/workflowTransitions');
 
@@ -184,6 +185,14 @@ class AartiGovernanceService {
       new_status: STATUS.PENDING,
       remarks: 'Aarti draft submitted for trustee review'
     });
+    await NotificationService.notifySubmission({
+      trusteeId: assignedTrusteeId,
+      operatorId,
+      requestId,
+      draftId,
+      templeId: draft.temple_id,
+      kind: 'AARTI_GOVERNANCE_UPDATE'
+    }).catch((error) => console.error('[NOTIFICATION ERROR]', error.message));
     await this.logPlatformAudit(operatorId, 'OPERATOR', 'CONTENT_SUBMITTED', draft.temple_id, { draftId, requestId });
     return { draftId: Number(draftId), requestId };
   }
@@ -331,6 +340,14 @@ class AartiGovernanceService {
       new_status: STATUS.PUBLISHED,
       remarks: notes || `Aarti V${versionNumber} approved`
     });
+    await NotificationService.notifyDecision({
+      operatorId: draft.created_by,
+      trusteeId,
+      requestId: draft.request_id,
+      draftId,
+      kind: 'AARTI_GOVERNANCE_UPDATE',
+      approved: true
+    }).catch((error) => console.error('[NOTIFICATION ERROR]', error.message));
     await this.logPlatformAudit(trusteeId, 'TRUSTEE', 'CONTENT_APPROVED', draft.temple_id, { draftId, requestId: draft.request_id, versionNumber });
     return { versionNumber, aartiId: aartiIdToVersion };
   }
@@ -363,6 +380,15 @@ class AartiGovernanceService {
       new_status: STATUS.REJECTED,
       remarks: reason
     });
+    await NotificationService.notifyDecision({
+      operatorId: draft.created_by,
+      trusteeId,
+      requestId: draft.request_id,
+      draftId,
+      kind: 'AARTI_GOVERNANCE_UPDATE',
+      approved: false,
+      reason
+    }).catch((error) => console.error('[NOTIFICATION ERROR]', error.message));
     await this.logPlatformAudit(trusteeId, 'TRUSTEE', 'CONTENT_REJECTED', draft.temple_id, { draftId, requestId: draft.request_id, reason });
   }
 

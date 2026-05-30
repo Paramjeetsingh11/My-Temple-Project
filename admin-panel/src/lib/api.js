@@ -288,6 +288,54 @@ export const api = {
   getEventHistory: (id) => fetchWithAuth(`/events/${id}/history`),
   getEventVersions: (id) => fetchWithAuth(`/events/${id}/versions`),
   getPublishedContent: () => fetchWithAuth('/published-content'),
+  getNotifications: (type) => fetchWithAuth(`/notifications${type ? `?type=${encodeURIComponent(type)}` : ''}`),
+  getNotificationUnreadCount: () => fetchWithAuth('/notifications/unread-count'),
+  markNotificationRead: (id) => fetchWithAuth(`/notifications/${id}/read`, {
+    method: 'PATCH'
+  }),
+  markNotificationUnread: (id) => fetchWithAuth(`/notifications/${id}/unread`, {
+    method: 'PATCH'
+  }),
+  markAllNotificationsRead: () => fetchWithAuth('/notifications/read-all', {
+    method: 'PATCH'
+  }),
+  deleteNotification: (id) => fetchWithAuth(`/notifications/${id}`, {
+    method: 'DELETE'
+  }),
+
+  createMediaDraft: (data) => fetchWithAuth('/media', {
+    method: 'POST',
+    body: data instanceof FormData ? data : JSON.stringify(data)
+  }),
+  updateMediaDraft: (id, data) => fetchWithAuth(`/media/${id}`, {
+    method: 'PUT',
+    body: data instanceof FormData ? data : JSON.stringify(data)
+  }),
+  submitMediaDraft: (id) => fetchWithAuth(`/media/${id}/submit`, {
+    method: 'POST'
+  }),
+  withdrawMediaDraft: (id) => fetchWithAuth(`/media/${id}/withdraw`, {
+    method: 'PATCH'
+  }),
+  resubmitMediaDraft: (id, data) => fetchWithAuth(`/media/${id}/resubmit`, {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  approveMediaDraft: (id, notes) => fetchWithAuth(`/media/${id}/approve`, {
+    method: 'POST',
+    body: JSON.stringify({ notes })
+  }),
+  rejectMediaDraft: (id, reason) => fetchWithAuth(`/media/${id}/reject`, {
+    method: 'POST',
+    body: JSON.stringify({ reason })
+  }),
+  getMyMediaDrafts: () => fetchWithAuth('/media/drafts/my'),
+  getMediaReviewQueue: () => fetchWithAuth('/media/review/queue'),
+  getPublishedMedia: () => fetchWithAuth('/media/published'),
+  compareMediaDraft: (id) => fetchWithAuth(`/media/${id}/compare`),
+  getMediaHistory: (id) => fetchWithAuth(`/media/${id}/history`),
+  getMediaVersions: (id) => fetchWithAuth(`/media/${id}/versions`),
+  getMediaComments: (id) => fetchWithAuth(`/media/${id}/comments`),
 
   uploadTempleMedia: (id, file) => {
     const formData = new FormData();
@@ -368,6 +416,11 @@ export const api = {
   getMyTempleContentDrafts: () => fetchWithAuth('/temple-content/drafts/mine'),
   getTempleContentReviewQueue: () => fetchWithAuth('/temple-content/review-queue'),
   compareTempleContentDraft: (id) => fetchWithAuth(`/temple-content/drafts/${id}/compare`),
+  addTempleContentComment: (id, comment) => fetchWithAuth(`/temple-content/drafts/${id}/comments`, {
+    method: 'POST',
+    body: JSON.stringify({ comment })
+  }),
+  getTempleContentDraftWorkflowHistory: (id) => fetchWithAuth(`/temple-content/drafts/${id}/workflow-history`),
   getTempleContentHistory: (templeId) => fetchWithAuth(`/temple-content/history/${templeId}`),
   getTempleContentVersions: (templeId) => fetchWithAuth(`/temple-content/versions/${templeId}`),
   compareTempleContentVersions: (templeId, from, to) => fetchWithAuth(`/temple-content/versions/${templeId}/compare?from=${from}&to=${to}`),

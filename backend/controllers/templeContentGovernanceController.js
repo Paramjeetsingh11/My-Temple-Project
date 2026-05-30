@@ -76,7 +76,7 @@ exports.getMyDrafts = async (req, res) => {
 
 exports.getReviewQueue = async (req, res) => {
   try {
-    const drafts = await TempleContentService.getReviewQueue(req.user.id);
+    const drafts = await TempleContentService.getReviewQueue(req.user);
     res.json({ success: true, data: drafts });
   } catch (error) {
     res.status(statusFor(error)).json({ success: false, message: error.message });
@@ -96,6 +96,24 @@ exports.compareDraft = async (req, res) => {
   try {
     const comparison = await TempleContentService.compareDraft(req.user, req.params.id);
     res.json({ success: true, data: comparison });
+  } catch (error) {
+    res.status(statusFor(error)).json({ success: false, message: error.message });
+  }
+};
+
+exports.addComment = async (req, res) => {
+  try {
+    const result = await TempleContentService.addComment(req.user, req.params.id, req.body?.comment);
+    res.status(201).json({ success: true, message: 'Temple content comment added', data: result });
+  } catch (error) {
+    res.status(statusFor(error)).json({ success: false, message: error.message });
+  }
+};
+
+exports.getDraftWorkflowHistory = async (req, res) => {
+  try {
+    const history = await TempleContentService.getDraftWorkflowHistory(req.user, req.params.id);
+    res.json({ success: true, data: history });
   } catch (error) {
     res.status(statusFor(error)).json({ success: false, message: error.message });
   }

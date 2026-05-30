@@ -1,6 +1,7 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const path = require('path');
 const passport = require('passport');
 require('./config/passport');
 const { db } = require('./config/db');
@@ -24,6 +25,7 @@ const workflowRoutes = require('./routes/workflow');
 const templeContentGovernanceRoutes = require('./routes/templeContentGovernance');
 const publicRoutes = require('./routes/public');
 const publishedContentRoutes = require('./routes/publishedContent');
+const mediaRoutes = require('./routes/media');
 const { verifyEmailService } = require('./utils/emailService');
 
 
@@ -36,7 +38,12 @@ const app = express();
 
 
 // Security Hardening
-app.use(helmet());
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' } // Allow serving uploaded images cross-origin
+}));
+
+// Serve uploaded files statically
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Detailed Request Logger
 app.use((req, res, next) => {
@@ -121,6 +128,7 @@ app.use('/api/super-admin', superAdminRoutes);
 app.use('/api/workflow', workflowRoutes);
 app.use('/api/temple-content', templeContentGovernanceRoutes);
 app.use('/api/published-content', publishedContentRoutes);
+app.use('/api/media', mediaRoutes);
 app.use('/api/public', publicRoutes);
 
 app.get('/', (req, res) => res.send('Tirtha Kshetra API Running'));

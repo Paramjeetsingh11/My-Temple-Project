@@ -18,7 +18,8 @@ import {
   FileClock,
   Siren,
   Images,
-  Send
+  Send,
+  Bell
 } from 'lucide-react';
 
 const navItems = [
@@ -27,7 +28,9 @@ const navItems = [
   { name: 'Trustee Reviews', href: '/trustee-applications', icon: ShieldCheck, roles: ['super_admin'] },
   { name: 'Trustees', href: '/users', icon: Users, roles: ['super_admin'] },
   { name: 'Platform Analytics', href: '/super-admin/dashboard', icon: BarChart3, roles: ['super_admin'] },
+  { name: 'Media Gallery', href: '/media-gallery', icon: Images, roles: ['super_admin'] },
   { name: 'Audit Logs', href: '/approvals', icon: FileClock, roles: ['super_admin'] },
+  { name: 'Notifications', href: '/notifications', icon: Bell, roles: ['super_admin'] },
   { name: 'Emergency Access', href: '/settings', icon: Siren, roles: ['super_admin'] },
   { name: 'Settings', href: '/settings', icon: Settings, roles: ['super_admin'] },
 
@@ -40,7 +43,8 @@ const navItems = [
   { name: 'Events', href: '/events', icon: Zap, roles: ['trustee'] },
   { name: 'Donations', href: '/donations', icon: Heart, roles: ['trustee'] },
   { name: 'Temple Content', href: '/temples', icon: Building2, roles: ['trustee'] },
-  { name: 'Media Gallery', href: '/temples', icon: Images, roles: ['trustee'] },
+  { name: 'Media Gallery', href: '/media-gallery', icon: Images, roles: ['trustee'] },
+  { name: 'Notifications', href: '/notifications', icon: Bell, roles: ['trustee'] },
   { name: 'Settings', href: '/settings', icon: Settings, roles: ['trustee'] },
 
   { name: 'Dashboard', href: '/operator/dashboard', icon: LayoutDashboard, roles: ['operator'] },
@@ -48,7 +52,9 @@ const navItems = [
   { name: 'Submit Temple Update', href: '/approvals', icon: Send, roles: ['operator'] },
   { name: 'Submit Aarti', href: '/aarti', icon: Clock, roles: ['operator'] },
   { name: 'Submit Event', href: '/events', icon: Zap, roles: ['operator'] },
+  { name: 'Submit Media', href: '/media-gallery', icon: Images, roles: ['operator'] },
   { name: 'My Requests', href: '/approvals', icon: FileClock, roles: ['operator'] },
+  { name: 'Notifications', href: '/notifications', icon: Bell, roles: ['operator'] },
 ];
 
 export function Sidebar() {

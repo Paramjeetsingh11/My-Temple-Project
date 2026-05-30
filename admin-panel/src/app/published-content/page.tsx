@@ -10,10 +10,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { CalendarCheck, FileCheck2, RefreshCw, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
 
-type SectionKey = 'events' | 'templeContent' | 'aarti' | 'workflow';
+type SectionKey = 'events' | 'media' | 'templeContent' | 'aarti' | 'workflow';
 
 const sections: { key: SectionKey; label: string }[] = [
   { key: 'events', label: 'Events' },
+  { key: 'media', label: 'Media' },
   { key: 'templeContent', label: 'Temple Content' },
   { key: 'aarti', label: 'Aarti' },
   { key: 'workflow', label: 'Workflow Records' }
@@ -27,6 +28,7 @@ const formatDate = (value?: string) => {
 const contentName = (row: any, section: SectionKey) => {
   const content = row.new_value || row.payload_json?.new_content || row.payload_json || {};
   if (section === 'events') return row.event_name || content.name || `Event #${row.event_id}`;
+  if (section === 'media') return row.title || `Media #${row.id}`;
   if (section === 'aarti') return content.aarti_name || content.name || `Aarti #${row.aarti_id}`;
   if (section === 'templeContent') return row.field_name || `Temple Content V${row.version_number}`;
   return row.content_type || `Request #${row.request_id}`;
@@ -35,13 +37,14 @@ const contentName = (row: any, section: SectionKey) => {
 const summaryText = (row: any, section: SectionKey) => {
   const content = row.new_value || row.payload_json?.new_content || row.payload_json || {};
   if (section === 'events') return content.description || row.published_status || 'Published event';
+  if (section === 'media') return row.description || row.media_type || row.asset_type || 'Published media';
   if (section === 'aarti') return [content.aarti_name, content.time, content.frequency].filter(Boolean).join(' | ') || 'Published aarti schedule';
   if (section === 'templeContent') return String(content ?? '').slice(0, 120);
   return JSON.stringify(content).slice(0, 120);
 };
 
 export default function PublishedContentPage() {
-  const [data, setData] = useState<any>({ workflow: [], templeContent: [], aarti: [], events: [], counts: {} });
+  const [data, setData] = useState<any>({ workflow: [], templeContent: [], aarti: [], events: [], media: [], counts: {} });
   const [activeSection, setActiveSection] = useState<SectionKey>('events');
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
@@ -50,7 +53,7 @@ export default function PublishedContentPage() {
     try {
       if (showLoading) setLoading(true);
       const rows = await api.getPublishedContent();
-      setData(rows || { workflow: [], templeContent: [], aarti: [], events: [], counts: {} });
+      setData(rows || { workflow: [], templeContent: [], aarti: [], events: [], media: [], counts: {} });
     } catch (err: any) {
       toast.error(err.message || 'Failed to load published content');
     } finally {

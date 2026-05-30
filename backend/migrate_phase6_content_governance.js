@@ -112,7 +112,9 @@ async function migrate() {
         'AARTI_ADD',
         'AARTI_EDIT',
         'AARTI_DELETE',
-        'TEMPLE_CONTENT_UPDATE'
+        'TEMPLE_CONTENT_UPDATE',
+        'AARTI_GOVERNANCE_UPDATE',
+        'EVENT_GOVERNANCE_UPDATE'
       ) NOT NULL
     `);
 
@@ -137,7 +139,12 @@ async function migrate() {
         'CONTENT_WITHDRAWN',
         'CONTENT_RESUBMITTED',
         'CONTENT_APPROVED',
-        'CONTENT_REJECTED'
+        'CONTENT_REJECTED',
+        'EVENT_SUBMITTED',
+        'EVENT_WITHDRAWN',
+        'EVENT_RESUBMITTED',
+        'EVENT_APPROVED',
+        'EVENT_REJECTED'
       ) NOT NULL
     `);
 

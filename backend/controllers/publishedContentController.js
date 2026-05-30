@@ -5,11 +5,12 @@ const actorFromReq = (req) => ({ id: req.user.id, role: req.user.role });
 exports.getPublishedContent = async (req, res) => {
   try {
     const actor = actorFromReq(req);
-    const [workflow, templeContent, aarti, events] = await Promise.all([
+    const [workflow, templeContent, aarti, events, media] = await Promise.all([
       PublishedContentModel.getWorkflowPublications(actor).catch(() => []),
       PublishedContentModel.getTempleContentVersions(actor).catch(() => []),
       PublishedContentModel.getAartiVersions(actor).catch(() => []),
-      PublishedContentModel.getEventVersions(actor).catch(() => [])
+      PublishedContentModel.getEventVersions(actor).catch(() => []),
+      PublishedContentModel.getMediaPublications(actor).catch(() => [])
     ]);
 
     res.json({
@@ -19,11 +20,13 @@ exports.getPublishedContent = async (req, res) => {
         templeContent,
         aarti,
         events,
+        media,
         counts: {
           workflow: workflow.length,
           templeContent: templeContent.length,
           aarti: aarti.length,
-          events: events.length
+          events: events.length,
+          media: media.length
         }
       }
     });

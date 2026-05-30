@@ -2,6 +2,7 @@ const ApprovalWorkflowModel = require('../models/approvalWorkflowModel');
 const TempleContentModel = require('../models/templeContentGovernanceModel');
 const TenantAccessModel = require('../models/tenantAccessModel');
 const AuditService = require('./auditService');
+const NotificationService = require('./notificationService');
 const { db } = require('../config/db');
 const { STATUS, isValidTransition } = require('../utils/workflowTransitions');
 
@@ -113,6 +114,9 @@ class TempleContentGovernanceService {
     if (Number(draft.created_by) !== Number(operatorId)) {
       throw new Error('Unauthorized: you can only submit your own content drafts');
     }
+    if (draft.status === 'REJECTED') {
+      return this.resubmitDraft(operatorId, draftId);
+    }
     if (!['DRAFT', 'WITHDRAWN'].includes(draft.status)) {
       throw new Error(`Only draft or withdrawn content can be submitted. Current status: ${draft.status}`);
     }
@@ -142,6 +146,14 @@ class TempleContentGovernanceService {
       new_status: STATUS.PENDING,
       remarks: 'Temple content draft submitted for trustee review'
     });
+    await NotificationService.notifySubmission({
+      trusteeId: assignedTrusteeId,
+      operatorId,
+      requestId,
+      draftId,
+      templeId: draft.temple_id,
+      kind: 'TEMPLE_CONTENT_UPDATE'
+    }).catch((error) => console.error('[NOTIFICATION ERROR]', error.message));
     await this.logPlatformAudit(operatorId, 'OPERATOR', 'CONTENT_SUBMITTED', draft.temple_id, { draftId, requestId });
     return { draftId: Number(draftId), requestId };
   }
@@ -267,6 +279,14 @@ class TempleContentGovernanceService {
       new_status: STATUS.PUBLISHED,
       remarks: notes || `Temple content V${versionNumber} approved`
     });
+    await NotificationService.notifyDecision({
+      operatorId: draft.created_by,
+      trusteeId,
+      requestId: draft.request_id,
+      draftId,
+      kind: 'TEMPLE_CONTENT_UPDATE',
+      approved: true
+    }).catch((error) => console.error('[NOTIFICATION ERROR]', error.message));
     await this.logPlatformAudit(trusteeId, 'TRUSTEE', 'CONTENT_APPROVED', draft.temple_id, { draftId, requestId: draft.request_id, versionNumber });
     return { versionNumber, changes };
   }
@@ -304,6 +324,15 @@ class TempleContentGovernanceService {
       new_status: STATUS.REJECTED,
       remarks: reason
     });
+    await NotificationService.notifyDecision({
+      operatorId: draft.created_by,
+      trusteeId,
+      requestId: draft.request_id,
+      draftId,
+      kind: 'TEMPLE_CONTENT_UPDATE',
+      approved: false,
+      reason
+    }).catch((error) => console.error('[NOTIFICATION ERROR]', error.message));
     await this.logPlatformAudit(trusteeId, 'TRUSTEE', 'CONTENT_REJECTED', draft.temple_id, { draftId, requestId: draft.request_id, reason });
   }
 
@@ -318,9 +347,29 @@ class TempleContentGovernanceService {
     return rows.map(normalizeDraftRow);
   }
 
-  static async getReviewQueue(trusteeId) {
-    const rows = await TempleContentModel.getReviewQueue(trusteeId);
+  static async getReviewQueue(actor) {
+    const role = String(actor?.role || '').toUpperCase();
+    const rows = role === 'SUPER_ADMIN'
+      ? await TempleContentModel.getAllReviewQueue()
+      : await TempleContentModel.getReviewQueue(actor.id || actor);
     return rows.map(normalizeDraftRow);
+  }
+
+  static async addComment(actor, draftId, comment) {
+    const ApprovalWorkflowService = require('./approvalWorkflowService');
+    const draft = await this.getDraftForActor(actor, draftId);
+    if (!draft.request_id) throw new Error('Draft has not been submitted yet');
+    const commentId = await ApprovalWorkflowService.addComment(actor, draft.request_id, comment);
+    return { commentId, requestId: draft.request_id };
+  }
+
+  static async getDraftWorkflowHistory(actor, draftId) {
+    const ApprovalWorkflowService = require('./approvalWorkflowService');
+    const draft = await this.getDraftForActor(actor, draftId);
+    if (!draft.request_id) {
+      return { draft, request: null, comments: [], auditLogs: [] };
+    }
+    return ApprovalWorkflowService.getRequestHistory(actor, draft.request_id);
   }
 
   static async compareDraft(actor, draftId) {

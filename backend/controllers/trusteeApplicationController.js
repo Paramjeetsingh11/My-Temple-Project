@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const { db } = require('../config/db');
 const TrusteeApplicationModel = require('../models/trusteeApplicationModel');
+const NotificationService = require('../services/notificationService');
 
 const VALID_STATUSES = new Set(['pending', 'field_verification', 'approved', 'rejected']);
 
@@ -37,6 +38,14 @@ exports.createApplication = async (req, res) => {
     }
 
     const id = await TrusteeApplicationModel.create(payload);
+    await NotificationService.notifySuperAdmins({
+      title: 'Trustee Application Submitted',
+      message: `${payload.applicant_name} submitted a trustee application for ${payload.temple_name}. Verification required.`,
+      notificationType: 'TRUSTEE_APPLICATION_SUBMITTED',
+      relatedEntityType: 'TRUSTEE_APPLICATION',
+      relatedEntityId: id,
+      actorRole: 'SYSTEM'
+    }).catch((error) => console.error('[NOTIFICATION ERROR]', error.message));
 
     res.status(201).json({
       success: true,

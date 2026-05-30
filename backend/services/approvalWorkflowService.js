@@ -1,5 +1,6 @@
 const ApprovalWorkflowModel = require('../models/approvalWorkflowModel');
 const TenantAccessModel = require('../models/tenantAccessModel');
+const NotificationService = require('./notificationService');
 const { STATUS, isValidTransition } = require('../utils/workflowTransitions');
 
 class ApprovalWorkflowService {
@@ -40,6 +41,14 @@ class ApprovalWorkflowService {
       remarks: 'Request submitted for review'
     });
 
+    await NotificationService.notifySubmission({
+      trusteeId: assigned_trustee_id,
+      operatorId,
+      requestId,
+      templeId: temple_id,
+      kind: request_type
+    }).catch((error) => console.error('[NOTIFICATION ERROR]', error.message));
+
     return requestId;
   }
 
@@ -62,6 +71,15 @@ class ApprovalWorkflowService {
       const [draftRows] = await db.query('SELECT id FROM aarti_drafts WHERE request_id = ?', [requestId]);
       if (!draftRows[0]) throw new Error('Linked aarti draft not found');
       await AartiGovernanceService.approveDraft(trusteeId, draftRows[0].id, remarks);
+      return;
+    }
+
+    if (request.request_type === 'MEDIA_GOVERNANCE_UPDATE') {
+      const MediaGovernanceService = require('./mediaGovernanceService');
+      const { db } = require('../config/db');
+      const [draftRows] = await db.query('SELECT id FROM media_drafts WHERE request_id = ?', [requestId]);
+      if (!draftRows[0]) throw new Error('Linked media draft not found');
+      await MediaGovernanceService.approveDraft(trusteeId, draftRows[0].id, remarks);
       return;
     }
 
@@ -109,6 +127,14 @@ class ApprovalWorkflowService {
       new_status: nextStatus,
       remarks: remarks || 'Approved and published by trustee'
     });
+
+    await NotificationService.notifyDecision({
+      operatorId: request.submitted_by,
+      trusteeId,
+      requestId,
+      kind: request.request_type,
+      approved: true
+    }).catch((error) => console.error('[NOTIFICATION ERROR]', error.message));
   }
 
   static async trusteeReject(trusteeId, requestId, reason) {
@@ -130,6 +156,15 @@ class ApprovalWorkflowService {
       const [draftRows] = await db.query('SELECT id FROM aarti_drafts WHERE request_id = ?', [requestId]);
       if (!draftRows[0]) throw new Error('Linked aarti draft not found');
       await AartiGovernanceService.rejectDraft(trusteeId, draftRows[0].id, reason);
+      return;
+    }
+
+    if (request.request_type === 'MEDIA_GOVERNANCE_UPDATE') {
+      const MediaGovernanceService = require('./mediaGovernanceService');
+      const { db } = require('../config/db');
+      const [draftRows] = await db.query('SELECT id FROM media_drafts WHERE request_id = ?', [requestId]);
+      if (!draftRows[0]) throw new Error('Linked media draft not found');
+      await MediaGovernanceService.rejectDraft(trusteeId, draftRows[0].id, reason);
       return;
     }
 
@@ -174,6 +209,15 @@ class ApprovalWorkflowService {
       new_status: nextStatus,
       remarks: reason
     });
+
+    await NotificationService.notifyDecision({
+      operatorId: request.submitted_by,
+      trusteeId,
+      requestId,
+      kind: request.request_type,
+      approved: false,
+      reason
+    }).catch((error) => console.error('[NOTIFICATION ERROR]', error.message));
   }
 
   static async withdrawRequest(operatorId, requestId) {
@@ -195,6 +239,15 @@ class ApprovalWorkflowService {
       const [draftRows] = await db.query('SELECT id FROM aarti_drafts WHERE request_id = ?', [requestId]);
       if (!draftRows[0]) throw new Error('Linked aarti draft not found');
       await AartiGovernanceService.withdrawDraft(operatorId, draftRows[0].id);
+      return;
+    }
+
+    if (request.request_type === 'MEDIA_GOVERNANCE_UPDATE') {
+      const MediaGovernanceService = require('./mediaGovernanceService');
+      const { db } = require('../config/db');
+      const [draftRows] = await db.query('SELECT id FROM media_drafts WHERE request_id = ?', [requestId]);
+      if (!draftRows[0]) throw new Error('Linked media draft not found');
+      await MediaGovernanceService.withdrawDraft(operatorId, draftRows[0].id);
       return;
     }
 
@@ -246,6 +299,15 @@ class ApprovalWorkflowService {
       return result.requestId;
     }
 
+    if (request.request_type === 'MEDIA_GOVERNANCE_UPDATE') {
+      const MediaGovernanceService = require('./mediaGovernanceService');
+      const { db } = require('../config/db');
+      const [draftRows] = await db.query('SELECT id FROM media_drafts WHERE request_id = ?', [requestId]);
+      if (!draftRows[0]) throw new Error('Linked media draft not found');
+      const result = await MediaGovernanceService.resubmitDraft(operatorId, draftRows[0].id, payload || {});
+      return result.requestId;
+    }
+
     if (Number(request.submitted_by) !== Number(operatorId)) {
       throw new Error('Unauthorized: you can only resubmit your own requests');
     }
@@ -294,6 +356,14 @@ class ApprovalWorkflowService {
       remarks: `Resubmitted from request #${requestId}`
     });
 
+    await NotificationService.notifySubmission({
+      trusteeId: assigned_trustee_id,
+      operatorId,
+      requestId: newRequestId,
+      templeId: request.temple_id,
+      kind: request.request_type
+    }).catch((error) => console.error('[NOTIFICATION ERROR]', error.message));
+
     return newRequestId;
   }
 
@@ -321,6 +391,12 @@ class ApprovalWorkflowService {
       new_status: request.status,
       remarks: String(comment).trim()
     });
+
+    await NotificationService.notifyComment({
+      actor,
+      request,
+      commentId
+    }).catch((error) => console.error('[NOTIFICATION ERROR]', error.message));
 
     return commentId;
   }

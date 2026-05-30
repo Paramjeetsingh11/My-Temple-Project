@@ -1,5 +1,6 @@
 const { db } = require('../config/db');
 const bcrypt = require('bcryptjs');
+const NotificationService = require('./notificationService');
 
 class TrusteeApplicationService {
   // Map DB row to API response
@@ -42,6 +43,15 @@ class TrusteeApplicationService {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
       [fullName, email, phone, templeName, templeLocation, trustName, governmentId, description]
     );
+
+    await NotificationService.notifySuperAdmins({
+      title: 'Trustee Application Submitted',
+      message: `${fullName} submitted a trustee application for ${templeName}. Verification required.`,
+      notificationType: 'TRUSTEE_APPLICATION_SUBMITTED',
+      relatedEntityType: 'TRUSTEE_APPLICATION',
+      relatedEntityId: result.insertId,
+      actorRole: 'SYSTEM'
+    }).catch((error) => console.error('[NOTIFICATION ERROR]', error.message));
 
     return result.insertId;
   }

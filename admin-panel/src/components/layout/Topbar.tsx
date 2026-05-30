@@ -6,13 +6,38 @@ import { Bell, Search, User, LogOut } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { getStoredUser, type StoredUser } from '@/lib/auth-storage';
 import { useAuth } from '@/context/AuthContext';
+import { api } from '@/lib/api';
 
 export function Topbar() {
   const auth = useAuth();
   const [user, setUser] = useState<StoredUser | null>(null);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     setUser(getStoredUser());
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadUnreadCount = async () => {
+      try {
+        const result = await api.getNotificationUnreadCount();
+        const count = typeof result?.count === 'number' ? result.count : Number(result?.data?.count || 0);
+        if (isMounted) setUnreadCount(count);
+      } catch (error) {
+        if (process.env.NODE_ENV === 'development') {
+          console.warn('[NOTIFICATIONS] Unable to load unread count:', error);
+        }
+      }
+    };
+
+    loadUnreadCount();
+    const interval = window.setInterval(loadUnreadCount, 60000);
+    return () => {
+      isMounted = false;
+      window.clearInterval(interval);
+    };
   }, []);
 
   const handleLogout = () => {
@@ -37,10 +62,14 @@ export function Topbar() {
       </div>
 
       <div className="flex items-center space-x-6">
-        <button className="relative p-2 rounded-full hover:bg-gray-100 transition-colors">
+        <Link href="/notifications" className="relative p-2 rounded-full hover:bg-gray-100 transition-colors" title="Notifications">
           <Bell className="w-5 h-5 text-gray-600" />
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full"></span>
-        </button>
+          {unreadCount > 0 && (
+            <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 bg-red-600 text-white text-[10px] leading-5 text-center rounded-full">
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </span>
+          )}
+        </Link>
 
         <div className="flex items-center space-x-3 pl-4 border-l">
           <Link href="/profile" className="flex items-center space-x-3 cursor-pointer hover:opacity-80 transition-opacity">

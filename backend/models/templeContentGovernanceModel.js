@@ -64,6 +64,19 @@ class TempleContentGovernanceModel {
     return rows;
   }
 
+  static async getAllReviewQueue() {
+    const [rows] = await db.query(
+      `SELECT d.*, t.name AS temple_name, u.name AS submitted_by_name, r.status AS request_status, r.created_at AS request_created_at
+       FROM temple_content_drafts d
+       JOIN temples t ON t.id = d.temple_id
+       JOIN users u ON u.id = d.created_by
+       JOIN approval_requests r ON r.id = d.request_id
+       WHERE d.status = 'SUBMITTED' AND r.status IN ('PENDING','UNDER_REVIEW')
+       ORDER BY d.submitted_at ASC`
+    );
+    return rows;
+  }
+
   static async markSubmitted({ draftId, requestId, submittedBy, assignedTrusteeId }) {
     await db.query(
       `UPDATE temple_content_drafts

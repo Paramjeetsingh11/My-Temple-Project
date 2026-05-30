@@ -225,13 +225,61 @@ const mockDb = {
     }
 
     if (s.includes('insert into notifications')) {
-        const newNotif = { id: MOCK_DATA.notifications.length + 1, user_id: params[0], message: params[1], type: params[2], is_read: false, created_at: new Date() };
+        const usesPhase11Schema = s.includes('notification_type');
+        const newNotif = usesPhase11Schema
+          ? {
+              id: MOCK_DATA.notifications.length + 1,
+              user_id: params[0],
+              title: params[1],
+              message: params[2],
+              notification_type: params[3],
+              related_entity_type: params[4],
+              related_entity_id: params[5],
+              is_read: false,
+              created_at: new Date()
+            }
+          : {
+              id: MOCK_DATA.notifications.length + 1,
+              user_id: params[0],
+              title: params[2] || 'Notification',
+              message: params[1],
+              notification_type: params[2],
+              type: params[2],
+              is_read: false,
+              created_at: new Date()
+            };
         MOCK_DATA.notifications.push(newNotif);
         return [{ insertId: newNotif.id }, []];
     }
+    if (s.includes('update notifications set is_read = ? where id = ? and user_id = ?')) {
+        const notification = MOCK_DATA.notifications.find(n => n.id == params[1] && n.user_id == params[2]);
+        if (notification) notification.is_read = Boolean(params[0]);
+        return [{ affectedRows: notification ? 1 : 0 }, []];
+    }
+    if (s.includes('update notifications set is_read = true where user_id = ?')) {
+        let count = 0;
+        for (const notification of MOCK_DATA.notifications) {
+            if (notification.user_id == params[0] && !notification.is_read) {
+                notification.is_read = true;
+                count += 1;
+            }
+        }
+        return [{ affectedRows: count }, []];
+    }
+    if (s.includes('delete from notifications where id = ? and user_id = ?')) {
+        const before = MOCK_DATA.notifications.length;
+        MOCK_DATA.notifications = MOCK_DATA.notifications.filter(n => !(n.id == params[0] && n.user_id == params[1]));
+        return [{ affectedRows: before - MOCK_DATA.notifications.length }, []];
+    }
     if (s.includes('from notifications')) {
+        if (s.includes('count')) {
+            const count = MOCK_DATA.notifications.filter(n => n.user_id == params[0] && !n.is_read).length;
+            return [[{ count }], []];
+        }
         if (params && params.length > 0) {
-            return [MOCK_DATA.notifications.filter(n => n.user_id == params[0] || n.user_id == null), []];
+            let rows = MOCK_DATA.notifications.filter(n => n.user_id == params[0] || n.user_id == null);
+            if (params.length > 1) rows = rows.filter(n => n.notification_type === params[1]);
+            return [rows, []];
         }
         return [MOCK_DATA.notifications, []];
     }

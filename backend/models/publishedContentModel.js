@@ -156,6 +156,38 @@ class PublishedContentModel {
     );
     return normalizeRows(rows);
   }
+
+  static async getMediaPublications(actor) {
+    const scope = this.scopeClause(actor, 't');
+    const [rows] = await db.query(
+      `SELECT
+         ma.id,
+         ma.temple_id,
+         t.name AS temple_name,
+         ma.asset_type,
+         ma.file_type,
+         ma.media_type,
+         ma.url AS file_url,
+         ma.title,
+         ma.description,
+         ma.tags,
+         ma.uploaded_by,
+         uploader.name AS uploaded_by_name,
+         ma.published_by,
+         publisher.name AS published_by_name,
+         ma.published_at,
+         ma.status
+       FROM media_assets ma
+       JOIN temples t ON t.id = ma.temple_id
+       LEFT JOIN users uploader ON uploader.id = ma.uploaded_by
+       LEFT JOIN users publisher ON publisher.id = ma.published_by
+       WHERE ma.status = 'published'
+         ${scope.clause}
+       ORDER BY ma.published_at DESC, ma.id DESC`,
+      scope.params
+    );
+    return rows.map((row) => ({ ...row, tags: parseMaybeJson(row.tags) }));
+  }
 }
 
 module.exports = PublishedContentModel;
