@@ -2,7 +2,7 @@ import React, { memo, useState, useCallback } from 'react';
 import { Platform, View, Text, Pressable } from 'react-native';
 import { MotiView } from 'moti';
 import { Image as ExpoImage } from 'expo-image';
-import { Star, MapPin, Users, Flame, Clock3, ChevronRight } from 'lucide-react-native';
+import { Star, MapPin, Users, Flame, Clock3, ChevronRight, BadgeCheck } from 'lucide-react-native';
 import { COLORS } from '../utils/theme';
 
 const TempleCard = memo(({ temple, onPress, horizontal = false, compact = false, index = 0 }) => {
@@ -36,6 +36,7 @@ const TempleCard = memo(({ temple, onPress, horizontal = false, compact = false,
   ];
 
   const badgesToShow = compact ? badgeData.slice(0, 2) : badgeData;
+  const isVerifiedTemple = temple.verified_temple || temple.verification_status === 'VERIFIED';
   const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1544011501-a992d975a239?q=80&w=800&auto=format&fit=crop';
   const imageUrl = temple.image || FALLBACK_IMAGE;
 
@@ -106,6 +107,12 @@ const TempleCard = memo(({ temple, onPress, horizontal = false, compact = false,
                 {temple.location}
               </Text>
             </View>
+            {isVerifiedTemple && (
+              <View className="flex-row items-center self-start mt-2 px-2.5 py-1 rounded-full bg-emerald-50">
+                <BadgeCheck size={12} color="#059669" />
+                <Text className="text-xs font-bold ml-1 text-emerald-700">Verified Temple</Text>
+              </View>
+            )}
 
             {/* Live badges */}
             <View className="flex-row flex-wrap mt-3">

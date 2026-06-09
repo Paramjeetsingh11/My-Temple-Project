@@ -115,6 +115,8 @@ export const api = {
         return '/trustee/dashboard';
       case 'operator':
         return '/operator/dashboard';
+      case 'field_verification_officer':
+        return '/verifier/assignments';
       default:
         return `${PUBLIC_APP_URL}/login`;
     }
@@ -210,6 +212,62 @@ export const api = {
     ).toString();
     return fetchWithAuth(`/super-admin/audit-logs${qs ? '?' + qs : ''}`);
   },
+
+  getVerificationOfficers: () => fetchWithAuth('/verifications/officers'),
+  createVerificationOfficer: (data) => fetchWithAuth('/verifications/officers', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  setVerificationOfficerStatus: (userId, status) => fetchWithAuth(`/verifications/officers/${userId}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status })
+  }),
+  getVerificationRequests: () => fetchWithAuth('/verifications'),
+  getUnverifiedTemples: () => fetchWithAuth('/verifications/unverified-temples'),
+  createVerificationRequest: (templeId) => fetchWithAuth('/verifications', {
+    method: 'POST',
+    body: JSON.stringify({ temple_id: templeId })
+  }),
+  assignVerificationRequest: (id, officerId) => fetchWithAuth(`/verifications/${id}/assign`, {
+    method: 'POST',
+    body: JSON.stringify({ officer_id: officerId })
+  }),
+  approveVerificationRequest: (id, notes) => fetchWithAuth(`/verifications/${id}/approve`, {
+    method: 'POST',
+    body: JSON.stringify({ notes })
+  }),
+  rejectVerificationRequest: (id, reason) => fetchWithAuth(`/verifications/${id}/reject`, {
+    method: 'POST',
+    body: JSON.stringify({ reason })
+  }),
+  requestVerificationCorrection: (id, reason) => fetchWithAuth(`/verifications/${id}/correction`, {
+    method: 'POST',
+    body: JSON.stringify({ reason })
+  }),
+  getMyVerificationAssignments: () => fetchWithAuth('/verifications/my-assignments'),
+  getVerificationDetails: (id) => fetchWithAuth(`/verifications/${id}`),
+  submitVerificationReport: (id, data) => fetchWithAuth(`/verifications/${id}/report`, {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  uploadVerificationPhotos: (id, files, metadata = {}) => {
+    const formData = new FormData();
+    Array.from(files || []).forEach((file) => formData.append('photos', file));
+    Object.entries(metadata || {}).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && String(value).trim() !== '') {
+        formData.append(key, String(value));
+      }
+    });
+    return fetchWithAuth(`/verifications/${id}/photos`, {
+      method: 'POST',
+      body: formData
+    });
+  },
+  getTrusteeVerificationStatus: () => fetchWithAuth('/verifications/status'),
+  respondToVerificationCorrection: (id, response) => fetchWithAuth(`/verifications/${id}/corrections`, {
+    method: 'POST',
+    body: JSON.stringify({ response })
+  }),
 
   // Trustee onboarding
   submitTrusteeApplication: (data) => fetchWithAuth('/trustee/apply', {

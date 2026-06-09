@@ -26,6 +26,7 @@ const templeContentGovernanceRoutes = require('./routes/templeContentGovernance'
 const publicRoutes = require('./routes/public');
 const publishedContentRoutes = require('./routes/publishedContent');
 const mediaRoutes = require('./routes/media');
+const verificationRoutes = require('./routes/verifications');
 const { verifyEmailService } = require('./utils/emailService');
 
 
@@ -97,11 +98,17 @@ app.use(cors({
 app.use(express.json());
 
 // Session configuration for Passport
+const isProduction = process.env.NODE_ENV === 'production';
 app.use(session({
   secret: process.env.SESSION_SECRET || 'tirtha_kshetra_session_secret_99',
   resave: false,
   saveUninitialized: false,
-  cookie: { secure: false } // Set to true if using HTTPS
+  cookie: {
+    secure: isProduction, // true in production (requires HTTPS)
+    httpOnly: true,
+    sameSite: 'lax',
+    maxAge: 24 * 60 * 60 * 1000 // 24 hours
+  }
 }));
 
 app.use(passport.initialize());
@@ -129,16 +136,23 @@ app.use('/api/workflow', workflowRoutes);
 app.use('/api/temple-content', templeContentGovernanceRoutes);
 app.use('/api/published-content', publishedContentRoutes);
 app.use('/api/media', mediaRoutes);
+app.use('/api/verifications', verificationRoutes);
 app.use('/api/public', publicRoutes);
 
 app.get('/', (req, res) => res.send('Tirtha Kshetra API Running'));
 
 
 
-// Error handling middleware
+// Error handling middleware — never expose stack traces in production
 app.use((err, req, res, next) => {
-  console.error(err.stack);
-  res.status(500).json({ error: 'Something went wrong!', details: err.message });
+  console.error('[ERROR]', err.stack);
+  const isProduction = process.env.NODE_ENV === 'production';
+  res.status(err.status || 500).json({
+    success: false,
+    error: 'Something went wrong',
+    // Only include message details in non-production environments
+    ...(isProduction ? {} : { details: err.message })
+  });
 });
 
 const PORT = process.env.PORT || 5000;

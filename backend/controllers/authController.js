@@ -7,7 +7,7 @@ const { sendOTP, sendPasswordResetOTP } = require('../utils/emailService');
 const AuditService = require('../services/auditService');
 
 const generateOTP = () => Math.floor(100000 + Math.random() * 900000).toString();
-const STAFF_ROLES = new Set(['admin', 'SUPER_ADMIN', 'super_admin', 'trustee', 'TRUSTEE', 'operator', 'OPERATOR']);
+const STAFF_ROLES = new Set(['admin', 'SUPER_ADMIN', 'super_admin', 'trustee', 'TRUSTEE', 'operator', 'OPERATOR', 'FIELD_VERIFICATION_OFFICER', 'field_verification_officer']);
 const googleClient = new OAuth2Client();
 
 const logDevDiag = (type, msg) => {
@@ -32,6 +32,9 @@ const normalizePublicRole = (role) => {
       return 'TRUSTEE';
     case 'operator':
       return 'OPERATOR';
+    case 'field_verification_officer':
+    case 'verification_officer':
+      return 'FIELD_VERIFICATION_OFFICER';
     default:
       return 'DEVOTEE';
   }
@@ -49,6 +52,9 @@ const normalizeDbRole = (role) => {
       return 'TRUSTEE';
     case 'OPERATOR':
       return 'OPERATOR';
+    case 'FIELD_VERIFICATION_OFFICER':
+    case 'VERIFICATION_OFFICER':
+      return 'FIELD_VERIFICATION_OFFICER';
     default:
       return 'DEVOTEE';
   }
@@ -62,6 +68,8 @@ const getRoleRedirectPath = (role) => {
       return '/trustee/dashboard';
     case 'OPERATOR':
       return '/operator/dashboard';
+    case 'FIELD_VERIFICATION_OFFICER':
+      return '/verifier/assignments';
     default:
       return '/app/home';
   }

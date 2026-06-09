@@ -41,6 +41,19 @@ const ACTION_ICONS: Record<string, React.ReactNode> = {
   OPERATOR_SUSPENDED: <AlertTriangle className="h-5 w-5 text-amber-500" />,
   OPERATOR_REACTIVATED: <CheckCircle2 className="h-5 w-5 text-emerald-500" />,
   OPERATOR_ASSIGNED: <UserCog className="h-5 w-5 text-orange-500" />,
+  VERIFICATION_OFFICER_CREATED: <UserCog className="h-5 w-5 text-purple-600" />,
+  VERIFICATION_REQUEST_CREATED: <ScrollText className="h-5 w-5 text-blue-600" />,
+  VERIFICATION_ASSIGNED: <UserCog className="h-5 w-5 text-orange-600" />,
+  VERIFICATION_STARTED: <Clock className="h-5 w-5 text-blue-600" />,
+  VERIFICATION_PHOTOS_UPLOADED: <CheckCircle2 className="h-5 w-5 text-emerald-600" />,
+  VERIFICATION_GPS_SUBMITTED: <CheckCircle2 className="h-5 w-5 text-emerald-600" />,
+  VERIFICATION_REPORT_SUBMITTED: <ScrollText className="h-5 w-5 text-purple-600" />,
+  VERIFICATION_APPROVED: <ShieldCheck className="h-5 w-5 text-emerald-600" />,
+  VERIFICATION_REJECTED: <XCircle className="h-5 w-5 text-red-600" />,
+  VERIFICATION_CORRECTION_REQUESTED: <AlertTriangle className="h-5 w-5 text-amber-600" />,
+  VERIFICATION_CORRECTION_RESPONDED: <CheckCircle2 className="h-5 w-5 text-blue-600" />,
+  VERIFICATION_OFFICER_ACTIVATED: <CheckCircle2 className="h-5 w-5 text-emerald-600" />,
+  VERIFICATION_OFFICER_DEACTIVATED: <AlertTriangle className="h-5 w-5 text-amber-600" />,
 };
 
 const ACTION_COLORS: Record<string, string> = {
@@ -51,12 +64,27 @@ const ACTION_COLORS: Record<string, string> = {
   OPERATOR_SUSPENDED: 'bg-amber-50 border-amber-200',
   OPERATOR_REACTIVATED: 'bg-emerald-50 border-emerald-200',
   OPERATOR_ASSIGNED: 'bg-orange-50 border-orange-200',
+  VERIFICATION_OFFICER_CREATED: 'bg-purple-50 border-purple-200',
+  VERIFICATION_REQUEST_CREATED: 'bg-blue-50 border-blue-200',
+  VERIFICATION_ASSIGNED: 'bg-orange-50 border-orange-200',
+  VERIFICATION_STARTED: 'bg-blue-50 border-blue-200',
+  VERIFICATION_PHOTOS_UPLOADED: 'bg-emerald-50 border-emerald-200',
+  VERIFICATION_GPS_SUBMITTED: 'bg-emerald-50 border-emerald-200',
+  VERIFICATION_REPORT_SUBMITTED: 'bg-purple-50 border-purple-200',
+  VERIFICATION_APPROVED: 'bg-emerald-50 border-emerald-200',
+  VERIFICATION_REJECTED: 'bg-red-50 border-red-200',
+  VERIFICATION_CORRECTION_REQUESTED: 'bg-amber-50 border-amber-200',
+  VERIFICATION_CORRECTION_RESPONDED: 'bg-blue-50 border-blue-200',
+  VERIFICATION_OFFICER_ACTIVATED: 'bg-emerald-50 border-emerald-200',
+  VERIFICATION_OFFICER_DEACTIVATED: 'bg-amber-50 border-amber-200',
 };
 
 const ROLE_BADGE: Record<string, string> = {
   SUPER_ADMIN: 'bg-purple-100 text-purple-800 border border-purple-200',
   TRUSTEE: 'bg-orange-100 text-orange-800 border border-orange-200',
   OPERATOR: 'bg-blue-100 text-blue-800 border border-blue-200',
+  FIELD_VERIFICATION_OFFICER: 'bg-teal-100 text-teal-800 border border-teal-200',
+  SYSTEM: 'bg-gray-100 text-gray-600 border border-gray-200',
 };
 
 function formatRelativeTime(dateStr: string) {
@@ -95,6 +123,19 @@ const ACTION_TYPE_OPTIONS = [
   { label: 'Operator Suspended', value: 'OPERATOR_SUSPENDED' },
   { label: 'Operator Reactivated', value: 'OPERATOR_REACTIVATED' },
   { label: 'Operator Assigned', value: 'OPERATOR_ASSIGNED' },
+  { label: 'Verif Officer Created', value: 'VERIFICATION_OFFICER_CREATED' },
+  { label: 'Verif Officer Activated', value: 'VERIFICATION_OFFICER_ACTIVATED' },
+  { label: 'Verif Officer Deactivated', value: 'VERIFICATION_OFFICER_DEACTIVATED' },
+  { label: 'Verif Request Created', value: 'VERIFICATION_REQUEST_CREATED' },
+  { label: 'Verif Assigned', value: 'VERIFICATION_ASSIGNED' },
+  { label: 'Verif Started', value: 'VERIFICATION_STARTED' },
+  { label: 'Verif Photos Uploaded', value: 'VERIFICATION_PHOTOS_UPLOADED' },
+  { label: 'Verif GPS Submitted', value: 'VERIFICATION_GPS_SUBMITTED' },
+  { label: 'Verif Report Submitted', value: 'VERIFICATION_REPORT_SUBMITTED' },
+  { label: 'Verif Approved', value: 'VERIFICATION_APPROVED' },
+  { label: 'Verif Rejected', value: 'VERIFICATION_REJECTED' },
+  { label: 'Verif Correction Requested', value: 'VERIFICATION_CORRECTION_REQUESTED' },
+  { label: 'Verif Correction Responded', value: 'VERIFICATION_CORRECTION_RESPONDED' },
 ];
 
 export default function AuditLogsPage() {
@@ -226,6 +267,10 @@ export default function AuditLogsPage() {
             <option value="trustee">Trustee</option>
             <option value="operator">Operator</option>
             <option value="temple">Temple</option>
+            <option value="field_verification">Field Verification</option>
+            <option value="verification_request">Verification Request</option>
+            <option value="verification_review">Verification Review</option>
+            <option value="verification_assignment">Verification Assignment</option>
           </select>
         </CardContent>
       </Card>

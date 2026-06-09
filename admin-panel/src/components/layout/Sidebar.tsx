@@ -19,13 +19,18 @@ import {
   Siren,
   Images,
   Send,
-  Bell
+  Bell,
+  ClipboardCheck,
+  MapPinned
 } from 'lucide-react';
 
 const navItems = [
   { name: 'Dashboard', href: '/super-admin/dashboard', icon: LayoutDashboard, roles: ['super_admin'] },
   { name: 'Temple Registry', href: '/temples', icon: Building2, roles: ['super_admin'] },
   { name: 'Trustee Reviews', href: '/trustee-applications', icon: ShieldCheck, roles: ['super_admin'] },
+  { name: 'Verification Officers', href: '/verification-officers', icon: Users, roles: ['super_admin'] },
+  { name: 'Verification Requests', href: '/verification-requests', icon: ClipboardCheck, roles: ['super_admin'] },
+  { name: 'Verification Review', href: '/verification-review', icon: MapPinned, roles: ['super_admin'] },
   { name: 'Trustees', href: '/users', icon: Users, roles: ['super_admin'] },
   { name: 'Platform Analytics', href: '/super-admin/dashboard', icon: BarChart3, roles: ['super_admin'] },
   { name: 'Media Gallery', href: '/media-gallery', icon: Images, roles: ['super_admin'] },
@@ -45,7 +50,11 @@ const navItems = [
   { name: 'Temple Content', href: '/temples', icon: Building2, roles: ['trustee'] },
   { name: 'Media Gallery', href: '/media-gallery', icon: Images, roles: ['trustee'] },
   { name: 'Notifications', href: '/notifications', icon: Bell, roles: ['trustee'] },
+  { name: 'Verification Status', href: '/trustee/verification-status', icon: ShieldCheck, roles: ['trustee'] },
   { name: 'Settings', href: '/settings', icon: Settings, roles: ['trustee'] },
+
+  { name: 'My Assignments', href: '/verifier/assignments', icon: MapPinned, roles: ['field_verification_officer'] },
+  { name: 'Notifications', href: '/notifications', icon: Bell, roles: ['field_verification_officer'] },
 
   { name: 'Dashboard', href: '/operator/dashboard', icon: LayoutDashboard, roles: ['operator'] },
   { name: 'My Assigned Temples', href: '/temples', icon: Building2, roles: ['operator'] },

@@ -8,6 +8,8 @@ const ROLE_MAP = {
   'ADMIN': 'SUPER_ADMIN',
   'TRUSTEE': 'TRUSTEE',
   'OPERATOR': 'OPERATOR',
+  'FIELD_VERIFICATION_OFFICER': 'FIELD_VERIFICATION_OFFICER',
+  'VERIFICATION_OFFICER': 'FIELD_VERIFICATION_OFFICER',
   'USER': 'DEVOTEE',
   'DEVOTEE': 'DEVOTEE'
 };
@@ -24,6 +26,9 @@ const normalizeDbRole = (role) => {
       return 'TRUSTEE';
     case 'OPERATOR':
       return 'OPERATOR';
+    case 'FIELD_VERIFICATION_OFFICER':
+    case 'VERIFICATION_OFFICER':
+      return 'FIELD_VERIFICATION_OFFICER';
     default:
       return role ? String(role).toUpperCase() : 'DEVOTEE';
   }

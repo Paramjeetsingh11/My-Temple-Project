@@ -117,7 +117,9 @@ const toPublicTemple = (temple) => ({
   status: temple.status,
   visibility: temple.visibility,
   published_at: temple.published_at,
-  lifecycle_status: normalizeTempleStatus(temple.status)
+  lifecycle_status: normalizeTempleStatus(temple.status),
+  verification_status: temple.verification_status || 'PENDING_ASSIGNMENT',
+  verified_temple: temple.verification_status === 'VERIFIED'
 });
 
 const toTenantTemple = (temple) => ({

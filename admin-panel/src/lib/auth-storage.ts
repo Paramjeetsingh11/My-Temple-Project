@@ -16,6 +16,7 @@ export function normalizeRole(role?: string | null): string | null {
   const normalized = String(role).toLowerCase().replace(/-/g, '_');
   if (normalized === 'admin') return 'super_admin';
   if (normalized === 'user') return 'devotee';
+  if (normalized === 'verification_officer') return 'field_verification_officer';
   return normalized;
 }
 
@@ -27,13 +28,15 @@ export function getRoleRedirectPath(role?: string | null): string {
       return '/trustee/dashboard';
     case 'operator':
       return '/operator/dashboard';
+    case 'field_verification_officer':
+      return '/verifier/assignments';
     default:
       return `${PUBLIC_APP_URL}/login`;
   }
 }
 
 export function isStaffRole(role?: string | null): boolean {
-  return ['super_admin', 'trustee', 'operator'].includes(normalizeRole(role) || '');
+  return ['super_admin', 'trustee', 'operator', 'field_verification_officer'].includes(normalizeRole(role) || '');
 }
 
 export function getStoredUser(): StoredUser | null {

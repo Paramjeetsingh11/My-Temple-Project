@@ -38,13 +38,15 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         }
 
         // Role-based path restrictions
-        const adminOnlyPaths = ['/users', '/trustee-applications', '/super-admin/dashboard'];
-        const trusteeOnlyPaths = ['/operators', '/bookings', '/donations'];
+        const adminOnlyPaths = ['/users', '/trustee-applications', '/verification-officers', '/verification-requests', '/verification-review', '/super-admin/dashboard'];
+        const trusteeOnlyPaths = ['/operators', '/bookings', '/donations', '/trustee/verification-status'];
+        const verifierOnlyPaths = ['/verifier/assignments'];
         const operationalPaths = ['/temples', '/aarti', '/events', '/operators'];
         const roleDashboards: Record<string, string> = {
           super_admin: '/super-admin/dashboard',
           trustee: '/trustee/dashboard',
           operator: '/operator/dashboard',
+          field_verification_officer: '/verifier/assignments',
         };
 
         if (pathname === '/') {
@@ -60,6 +62,16 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         
         if (currentRole === 'super_admin' && operationalPaths.includes(pathname)) {
           router.push(roleDashboards.super_admin);
+          return;
+        }
+
+        if (currentRole !== 'field_verification_officer' && verifierOnlyPaths.includes(pathname)) {
+          router.push(roleDashboards[currentRole] || '/login');
+          return;
+        }
+
+        if (currentRole === 'field_verification_officer' && ![...verifierOnlyPaths, '/notifications', '/settings'].includes(pathname)) {
+          router.push(roleDashboards.field_verification_officer);
           return;
         }
 

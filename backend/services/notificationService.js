@@ -1,5 +1,4 @@
 const { db } = require('../config/db');
-const AuditService = require('./auditService');
 
 const normalizeType = (type) => String(type || 'SYSTEM_ALERT').toUpperCase();
 
@@ -36,21 +35,6 @@ class NotificationService {
        VALUES (?, ?, ?, ?, ?, ?, FALSE)`,
       [userId, title, message, normalizeType(notificationType), relatedEntityType, relatedEntityId]
     );
-
-    await AuditService.logAction({
-      actorId: actorId || userId,
-      actorRole: actorRole || 'SYSTEM',
-      actionType: 'NOTIFICATION_CREATED',
-      entityType: 'notification',
-      entityId: result.insertId,
-      metadata: {
-        userId,
-        title,
-        notificationType: normalizeType(notificationType),
-        relatedEntityType,
-        relatedEntityId
-      }
-    });
 
     return result.insertId;
   }
@@ -108,14 +92,6 @@ class NotificationService {
     );
     if (result.affectedRows === 0) return false;
 
-    await AuditService.logAction({
-      actorId: actor.id,
-      actorRole: actor.role,
-      actionType: isRead ? 'NOTIFICATION_READ' : 'NOTIFICATION_UNREAD',
-      entityType: 'notification',
-      entityId: Number(id),
-      metadata: { userId: actor.id }
-    });
     return true;
   }
 
@@ -124,16 +100,6 @@ class NotificationService {
       'UPDATE notifications SET is_read = TRUE WHERE user_id = ? AND is_read = FALSE',
       [actor.id]
     );
-    if (result.affectedRows > 0) {
-      await AuditService.logAction({
-        actorId: actor.id,
-        actorRole: actor.role,
-        actionType: 'NOTIFICATION_READ',
-        entityType: 'notification',
-        entityId: null,
-        metadata: { userId: actor.id, count: result.affectedRows, bulk: true }
-      });
-    }
     return result.affectedRows;
   }
 
@@ -144,14 +110,6 @@ class NotificationService {
     );
     if (result.affectedRows === 0) return false;
 
-    await AuditService.logAction({
-      actorId: actor.id,
-      actorRole: actor.role,
-      actionType: 'NOTIFICATION_DELETED',
-      entityType: 'notification',
-      entityId: Number(id),
-      metadata: { userId: actor.id }
-    });
     return true;
   }
 

@@ -55,6 +55,7 @@ const TempleDetailScreen = ({ route, navigation }) => {
   const [eventList, setEventList] = useState([]);
   const [galleryList, setGalleryList] = useState([]);
   const [temple, setTemple] = useState(initialTemple || null);
+  const [verification, setVerification] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -84,16 +85,19 @@ const TempleDetailScreen = ({ route, navigation }) => {
         setLoading(true);
         setError(null);
 
-        const [templeData, aartiResponse, eventResponse, galleryResponse, favorites] = await Promise.all([
+        const [templeData, aartiResponse, eventResponse, galleryResponse, verificationResponse, favorites] = await Promise.all([
           templeService.getTempleDetails(effectiveTempleId),
           templeService.getAarti(effectiveTempleId),
           templeService.getEvents(effectiveTempleId),
           templeService.getGallery(effectiveTempleId),
+          templeService.getVerification(effectiveTempleId),
           favoriteService.getFavorites()
         ]);
 
         const safeTemple = templeData?.data || templeData;
+        const safeVerification = verificationResponse?.data || verificationResponse;
         setTemple(safeTemple);
+        setVerification(safeVerification);
 
         // Task 3: Add Debug Logging
         console.log('AARTI API RAW RESPONSE:', aartiResponse);
@@ -186,12 +190,17 @@ const TempleDetailScreen = ({ route, navigation }) => {
     </View>
   );
 
-  const historyText = temple.history || '';
-  const facilities = toTextList(temple.facilities);
-  const rules = toTextList(temple.rules);
-  const announcements = toTextList(temple.announcements);
-  const contacts = toTextList(temple.contact_information);
-  const imageMetadata = toTextList(temple.images_metadata);
+  const historyText = temple?.history || '';
+  const verificationStatus = verification?.verification_status || temple?.verification_status || 'PENDING_ASSIGNMENT';
+  const verificationLabel = verification?.display_status || (
+    verificationStatus === 'VERIFIED' ? 'Verified Temple' : 'Verification Pending'
+  );
+  const isVerifiedTemple = verification?.verified || temple?.verified_temple || verificationStatus === 'VERIFIED';
+  const facilities = toTextList(temple?.facilities);
+  const rules = toTextList(temple?.rules);
+  const announcements = toTextList(temple?.announcements);
+  const contacts = toTextList(temple?.contact_information);
+  const imageMetadata = toTextList(temple?.images_metadata);
 
   // Task 5: Add Enterprise Error State UI
   if (error) {
@@ -259,7 +268,7 @@ const TempleDetailScreen = ({ route, navigation }) => {
         {/* ── Hero image ── */}
         <View className="relative">
           <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
-            {(temple.images || [temple.image || 'https://images.unsplash.com/photo-1544011501-a992d975a239?q=80&w=2000&auto=format&fit=crop']).map((image, index) => (
+            {(temple?.images || [temple?.image || 'https://images.unsplash.com/photo-1544011501-a992d975a239?q=80&w=2000&auto=format&fit=crop']).map((image, index) => (
               <ExpoImage
                 key={`temple-image-${image || 'fallback'}-${index}`}
                 source={{ uri: image }}
@@ -328,15 +337,11 @@ const TempleDetailScreen = ({ route, navigation }) => {
               {temple.name}
             </Text>
 
-            {/* Trust Badges */}
+            {/* Trust Badge */}
             <View className="flex-row items-center mt-2 flex-wrap">
               <View className="flex-row items-center bg-white/20 px-2.5 py-1 rounded-full mr-2 mb-2 border border-white/30">
-                <CheckCircle2 size={10} color="#fff" />
-                <Text className="text-white text-[11px] font-bold ml-1.5">Verified temple information</Text>
-              </View>
-              <View className="flex-row items-center bg-white/20 px-2.5 py-1 rounded-full mb-2 border border-white/30">
-                <ShieldCheck size={10} color="#fff" />
-                <Text className="text-white text-[11px] font-bold ml-1.5">Authentic spiritual data</Text>
+                {isVerifiedTemple ? <CheckCircle2 size={10} color="#fff" /> : <ShieldCheck size={10} color="#fff" />}
+                <Text className="text-white text-[11px] font-bold ml-1.5">{verificationLabel}</Text>
               </View>
             </View>
 
@@ -380,7 +385,7 @@ const TempleDetailScreen = ({ route, navigation }) => {
                 <Clock size={20} color={COLORS.secondary} />
                 <View className="ml-3">
                   <Text className="text-xs text-gray-400 font-semibold uppercase tracking-wider">Timings</Text>
-                  <Text className="text-sm font-bold text-dark mt-0.5">{temple.timings ? temple.timings.split(' - ')[0] : 'N/A'}</Text>
+                  <Text className="text-sm font-bold text-dark mt-0.5">{temple?.timings ? temple.timings.split(' - ')[0] : 'N/A'}</Text>
                 </View>
               </View>
               <View className="bg-gray-50 px-4 py-4 rounded-2xl flex-row items-center flex-1 border border-gray-100">
@@ -388,8 +393,8 @@ const TempleDetailScreen = ({ route, navigation }) => {
                 <View className="ml-3">
                   <Text className="text-xs text-gray-400 font-semibold uppercase tracking-wider">Next Aarti</Text>
                   <Text className="text-sm font-bold text-dark mt-0.5">
-                    {Array.isArray(aartiList) && aartiList.length > 0 
-                      ? `${aartiList[0].aarti_name || aartiList[0].name} (${formatTime(aartiList[0].start_time)})` 
+                    {Array.isArray(aartiList) && aartiList.length > 0 && aartiList[0]
+                      ? `${aartiList[0]?.aarti_name || aartiList[0]?.name} (${formatTime(aartiList[0]?.start_time)})` 
                       : 'N/A'}
                   </Text>
                 </View>
@@ -485,17 +490,17 @@ const TempleDetailScreen = ({ route, navigation }) => {
                       <View className="flex-row items-center">
                         <View className="w-2 h-2 rounded-full bg-primary mr-3" />
                         <Text className="text-base text-dark font-semibold">
-                          {aarti.aarti_name || aarti.name}
+                          {aarti?.aarti_name || aarti?.name || 'Aarti'}
                         </Text>
                       </View>
                       <Text className="text-base text-primary font-bold">
-                        {formatTime(aarti.start_time)}
+                        {formatTime(aarti?.start_time)}
                       </Text>
                     </View>
-                    {(aarti.description || aarti.end_time) && (
+                    {(aarti?.description || aarti?.end_time) && (
                       <View className="ml-5 mt-1">
-                        {aarti.description && <Text className="text-gray-500 text-xs">{aarti.description}</Text>}
-                        {aarti.end_time && <Text className="text-gray-400 text-[10px] mt-0.5 italic">Ends at {formatTime(aarti.end_time)}</Text>}
+                        {aarti?.description && <Text className="text-gray-500 text-xs">{aarti.description}</Text>}
+                        {aarti?.end_time && <Text className="text-gray-400 text-[10px] mt-0.5 italic">Ends at {formatTime(aarti.end_time)}</Text>}
                       </View>
                     )}
                   </View>
@@ -516,17 +521,17 @@ const TempleDetailScreen = ({ route, navigation }) => {
             ) : Array.isArray(galleryList) && galleryList.length > 0 ? (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-1">
                 {galleryList
-                  .filter((item) => String(item.media_type || item.asset_type || '').toUpperCase() !== 'TEMPLE_DOCUMENT')
+                  .filter((item) => item && String(item?.media_type || item?.asset_type || '').toUpperCase() !== 'TEMPLE_DOCUMENT')
                   .map((item, index) => (
                     <View key={buildStableKey('gallery', item, index, ['temple_id', 'title', 'file_url'])} className="w-64 mr-4">
                       <ExpoImage
-                        source={{ uri: item.file_url || item.url }}
+                        source={{ uri: item?.file_url || item?.url }}
                         style={{ width: 256, height: 170, borderRadius: 24 }}
                         contentFit="cover"
                         transition={300}
                       />
-                      <Text className="text-dark font-bold mt-3" numberOfLines={1}>{item.title || item.media_type || 'Temple media'}</Text>
-                      {item.description ? <Text className="text-gray-500 text-xs mt-1" numberOfLines={2}>{item.description}</Text> : null}
+                      <Text className="text-dark font-bold mt-3" numberOfLines={1}>{item?.title || item?.media_type || 'Temple media'}</Text>
+                      {item?.description ? <Text className="text-gray-500 text-xs mt-1" numberOfLines={2}>{item.description}</Text> : null}
                     </View>
                   ))}
               </ScrollView>
@@ -543,16 +548,16 @@ const TempleDetailScreen = ({ route, navigation }) => {
             {loading ? (
               <ActivityIndicator color={COLORS.primary} />
             ) : Array.isArray(eventList) && eventList.length > 0 ? (
-              eventList.map((event, index) => (
+              eventList.map((event, index) => event ? (
                 <View
                   key={buildStableKey('event', event, index, ['temple_id', 'name', 'date'])}
                   className="bg-gray-50 p-5 rounded-3xl mb-4 border border-gray-100"
                 >
-                  <Text className="text-lg font-bold text-dark">{event.name}</Text>
-                  <Text className="text-primary font-bold text-xs mt-1">{new Date(event.date).toLocaleDateString()}</Text>
-                  <Text className="text-gray-500 mt-2 leading-5">{event.description}</Text>
+                  <Text className="text-lg font-bold text-dark">{event?.name}</Text>
+                  <Text className="text-primary font-bold text-xs mt-1">{event?.date ? new Date(event.date).toLocaleDateString() : ''}</Text>
+                  <Text className="text-gray-500 mt-2 leading-5">{event?.description}</Text>
                 </View>
-              ))
+              ) : null)
             ) : (
               <Text className="text-gray-500 text-center py-4">No upcoming events found.</Text>
             )}
